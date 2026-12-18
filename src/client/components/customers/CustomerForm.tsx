@@ -23,6 +23,7 @@ import type {
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { ApiError } from "../../lib/api";
+import { formatCurrencyInr } from "../../lib/format";
 import { hasPermission } from "../../lib/permissions";
 import { usersService } from "../../services/users.service";
 import {
@@ -57,7 +58,6 @@ interface FormState {
   serviceCategory: CustomerServiceCategory | "";
   totalCost: string;
   expense: string;
-  profit: string;
   serviceDeliveredOn: string;
   renewalOn: string;
   status: "active" | "inactive";
@@ -88,10 +88,6 @@ function emptyState(customer?: CustomerDto): FormState {
     expense:
       customer?.expense !== null && customer?.expense !== undefined
         ? String(customer.expense)
-        : "",
-    profit:
-      customer?.profit !== null && customer?.profit !== undefined
-        ? String(customer.profit)
         : "",
     serviceDeliveredOn: customer?.serviceDeliveredOn ?? "",
     renewalOn: customer?.renewalOn ?? "",
@@ -195,21 +191,11 @@ export function CustomerForm({
     return Number.isFinite(parsed) ? parsed : undefined;
   };
 
+  const derivedProfit =
+    (parseAmount(form.totalCost) ?? 0) - (parseAmount(form.expense) ?? 0);
+
   const updateFinancial = (field: "revenue" | "expense", value: string) => {
-    setForm((current) => {
-      const next = { ...current };
-      if (field === "revenue") {
-        next.totalCost = value;
-      } else {
-        next.expense = value;
-      }
-      const revenue = parseAmount(next.totalCost) ?? 0;
-      const expense = parseAmount(next.expense) ?? 0;
-      if (next.totalCost !== "" || next.expense !== "" || value !== "") {
-        next.profit = String(revenue - expense);
-      }
-      return next;
-    });
+    update(field === "revenue" ? { totalCost: value } : { expense: value });
   };
 
   const buildCreateInput = (allowDuplicate: boolean): CustomerCreateInput => ({
@@ -230,7 +216,6 @@ export function CustomerForm({
     serviceCategory: form.serviceCategory || undefined,
     totalCost: parseAmount(form.totalCost),
     expense: parseAmount(form.expense),
-    profit: parseAmount(form.profit),
     serviceDeliveredOn: form.serviceDeliveredOn || undefined,
     renewalOn: form.renewalOn || undefined,
     status: form.status,
@@ -258,7 +243,6 @@ export function CustomerForm({
     serviceCategory: form.serviceCategory || null,
     totalCost: parseAmount(form.totalCost) ?? null,
     expense: parseAmount(form.expense) ?? null,
-    profit: parseAmount(form.profit) ?? null,
     serviceDeliveredOn: form.serviceDeliveredOn || null,
     renewalOn: form.renewalOn || null,
     status: form.status,
@@ -572,17 +556,15 @@ export function CustomerForm({
               placeholder="0.00"
               hint="Direct cost of delivering the service."
             />
-            <Input
-              label="Profit (₹)"
-              type="number"
-              step="0.01"
-              inputMode="decimal"
-              value={form.profit}
-              onChange={(event) => update({ profit: event.target.value })}
-              error={fieldErrors.profit}
-              placeholder="0.00"
-              hint="Defaults to revenue minus expense; edit to override."
-            />
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <p className="text-xs font-medium text-slate-500">Profit (₹)</p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                {formatCurrencyInr(derivedProfit)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Calculated as revenue minus expense.
+              </p>
+            </div>
             <Input
               label="Service delivered on"
               type="date"

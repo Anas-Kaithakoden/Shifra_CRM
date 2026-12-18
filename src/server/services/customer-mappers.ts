@@ -58,19 +58,15 @@ function toUserSummary(
   };
 }
 
-/** Prefer an explicit profit; otherwise derive it from revenue minus expense. */
+/** Profit is always revenue minus expense, never a stored override. */
 export function deriveProfit(
   revenue: number | null,
   expense: number | null,
-  profit: number | null,
 ): number | null {
-  if (profit !== null) {
-    return profit;
+  if (revenue === null && expense === null) {
+    return null;
   }
-  if (revenue !== null || expense !== null) {
-    return (revenue ?? 0) - (expense ?? 0);
-  }
-  return null;
+  return (revenue ?? 0) - (expense ?? 0);
 }
 
 /** Aggregate a customer's service financials and manually recorded entries. */
@@ -80,38 +76,28 @@ export function summarizeCustomerFinancials(
   entries: CustomerAccountingEntryRow[] = [],
 ): CustomerFinancialSummaryDto {
   const hasServiceFinancials = services.some(
-    (service) =>
-      service.totalCost !== null ||
-      service.expense !== null ||
-      service.profit !== null,
+    (service) => service.totalCost !== null || service.expense !== null,
   );
-  const base: CustomerFinancialSummaryDto = hasServiceFinancials
-    ? services.reduce<CustomerFinancialSummaryDto>(
+  const base = hasServiceFinancials
+    ? services.reduce(
         (totals, service) => {
           totals.revenue += service.totalCost ?? 0;
           totals.expense += service.expense ?? 0;
-          totals.profit +=
-            deriveProfit(service.totalCost, service.expense, service.profit) ?? 0;
           totals.serviceCount += 1;
           return totals;
         },
         {
           revenue: 0,
           expense: 0,
-          profit: 0,
           serviceCount: 0,
-          entryCount: 0,
-          source: "services",
+          source: "services" as const,
         },
       )
     : {
         revenue: customer.totalCost ?? 0,
         expense: customer.expense ?? 0,
-        profit:
-          deriveProfit(customer.totalCost, customer.expense, customer.profit) ?? 0,
         serviceCount: 0,
-        entryCount: 0,
-        source: "customer",
+        source: "customer" as const,
       };
 
   const manualRevenue = entries.reduce(
@@ -124,14 +110,14 @@ export function summarizeCustomerFinancials(
       entry.entryType === "expense" ? sum + entry.amount : sum,
     0,
   );
+  const revenue = base.revenue + manualRevenue;
+  const expense = base.expense + manualExpense;
 
   return {
     ...base,
-    revenue: base.revenue + manualRevenue,
-    expense: base.expense + manualExpense,
-    // Manual entries always adjust profit, even when a service profit was
-    // entered explicitly rather than derived.
-    profit: base.profit + manualRevenue - manualExpense,
+    revenue,
+    expense,
+    profit: revenue - expense,
     entryCount: entries.length,
   };
 }
@@ -143,15 +129,17 @@ export function toAccountingClientDto(
   const { customer } = row;
   const manualRevenue = manual?.revenue ?? 0;
   const manualExpense = manual?.expense ?? 0;
+  const revenue = row.revenue + manualRevenue;
+  const expense = row.expense + manualExpense;
   return {
     customerId: customer.id,
     customerNumber: customer.customerNumber,
     customerName: customer.name,
     businessName: customer.businessName,
     status: customer.status,
-    revenue: row.revenue + manualRevenue,
-    expense: row.expense + manualExpense,
-    profit: row.profit + manualRevenue - manualExpense,
+    revenue,
+    expense,
+    profit: revenue - expense,
     serviceCount: row.serviceCount,
     entryCount: manual?.entryCount ?? 0,
   };
@@ -220,7 +208,7 @@ export function toCustomerDto(row: CustomerWithRelations): CustomerDto {
     serviceCategory: customer.serviceCategory,
     totalCost: customer.totalCost,
     expense: customer.expense,
-    profit: deriveProfit(customer.totalCost, customer.expense, customer.profit),
+    profit: deriveProfit(customer.totalCost, customer.expense),
     serviceDeliveredOn: customer.serviceDeliveredOn,
     renewalOn: customer.renewalOn,
     renewalReminderSentAt: customer.renewalReminderSentAt,
@@ -266,7 +254,7 @@ export function toCustomerServiceDto(
     serviceCategory: service.serviceCategory,
     totalCost: service.totalCost,
     expense: service.expense,
-    profit: deriveProfit(service.totalCost, service.expense, service.profit),
+    profit: deriveProfit(service.totalCost, service.expense),
     serviceDeliveredOn: service.serviceDeliveredOn,
     renewalOn: service.renewalOn,
     renewalReminderFor: service.renewalReminderFor,
@@ -314,7 +302,7 @@ export function toCustomerRenewalDto(
     serviceCategory: service.serviceCategory,
     totalCost: service.totalCost,
     expense: service.expense,
-    profit: deriveProfit(service.totalCost, service.expense, service.profit),
+    profit: deriveProfit(service.totalCost, service.expense),
     renewalOn,
     daysUntilRenewal,
     status:

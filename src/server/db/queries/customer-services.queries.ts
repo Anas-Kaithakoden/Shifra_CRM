@@ -147,7 +147,7 @@ export async function listCustomerFinancials(
       serviceCount: sql<number>`count(${customerServices.id})`,
       revenue: sql<number>`coalesce(sum(coalesce(${customerServices.totalCost}, 0)), 0)`,
       expense: sql<number>`coalesce(sum(coalesce(${customerServices.expense}, 0)), 0)`,
-      profit: sql<number>`coalesce(sum(coalesce(${customerServices.profit}, ${customerServices.totalCost} - coalesce(${customerServices.expense}, 0), 0)), 0)`,
+      profit: sql<number>`coalesce(sum(coalesce(${customerServices.totalCost}, 0) - coalesce(${customerServices.expense}, 0)), 0)`,
     })
     .from(customers)
     .leftJoin(customerServices, eq(customerServices.customerId, customers.id))
@@ -174,7 +174,7 @@ export async function listCustomerFinancials(
       serviceCount: 0,
       revenue,
       expense,
-      profit: row.customer.profit ?? revenue - expense,
+      profit: revenue - expense,
     };
   });
 }

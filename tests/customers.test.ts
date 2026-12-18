@@ -235,7 +235,7 @@ describe("customer CRUD and lifecycle", () => {
     expect(auditText).toContain("customer.restored");
   });
 
-  it("stores service cost, profit, delivery and renewal dates", async () => {
+  it("stores service revenue, expense, delivery and renewal dates", async () => {
     const owner = await createUser({ role: "owner" });
     const auth = await login(owner.email);
 
@@ -243,7 +243,9 @@ describe("customer CRUD and lifecycle", () => {
       serviceName: "Website maintenance",
       serviceCategory: "digital_solutions",
       totalCost: 125000,
-      profit: 32500,
+      expense: 92500,
+      // An explicit profit is ignored; profit is always revenue - expense.
+      profit: 99999,
       serviceDeliveredOn: "2026-02-10",
       renewalOn: "2027-02-10",
     });
@@ -251,6 +253,7 @@ describe("customer CRUD and lifecycle", () => {
     expect(created.serviceName).toBe("Website maintenance");
     expect(created.serviceCategory).toBe("digital_solutions");
     expect(created.totalCost).toBe(125000);
+    expect(created.expense).toBe(92500);
     expect(created.profit).toBe(32500);
     expect(created.serviceDeliveredOn).toBe("2026-02-10");
     expect(created.renewalOn).toBe("2027-02-10");
@@ -260,6 +263,7 @@ describe("customer CRUD and lifecycle", () => {
       serviceName: "Website maintenance",
       serviceCategory: "digital_solutions",
       totalCost: 125000,
+      expense: 92500,
       profit: 32500,
       serviceDeliveredOn: "2026-02-10",
       renewalOn: "2027-02-10",
@@ -268,13 +272,19 @@ describe("customer CRUD and lifecycle", () => {
     const updateResponse = await apiRequest(`/api/customers/${created.id}`, {
       method: "PATCH",
       auth,
-      body: { totalCost: 130000, profit: -5000, renewalOn: null },
+      body: {
+        totalCost: 130000,
+        expense: 135000,
+        profit: 99999,
+        renewalOn: null,
+      },
     });
     expect(updateResponse.status).toBe(200);
     const updated = await parseData<{ customer: CustomerDetailDto }>(
       updateResponse,
     );
     expect(updated.customer.totalCost).toBe(130000);
+    expect(updated.customer.expense).toBe(135000);
     expect(updated.customer.profit).toBe(-5000);
     expect(updated.customer.serviceDeliveredOn).toBe("2026-02-10");
     expect(updated.customer.renewalOn).toBeNull();
@@ -287,7 +297,7 @@ describe("customer CRUD and lifecycle", () => {
     await expectError(invalidDate, 400, "validation_error");
   });
 
-  it("reports per-client revenue, expense and profit and derives missing profit", async () => {
+  it("reports per-client revenue and expense and always derives profit", async () => {
     const owner = await createUser({ role: "owner" });
     const auth = await login(owner.email);
 
@@ -342,10 +352,11 @@ describe("customer CRUD and lifecycle", () => {
       profit: 80000,
       serviceCount: 2,
     });
+    // The submitted profit of 30000 is ignored; 50000 - 12000 = 38000.
     expect(byId.get(second.id)).toMatchObject({
       revenue: 50000,
       expense: 12000,
-      profit: 30000,
+      profit: 38000,
     });
     expect(byId.get(empty.id)).toMatchObject({
       revenue: 0,
@@ -356,7 +367,7 @@ describe("customer CRUD and lifecycle", () => {
       clients: 3,
       revenue: 170000,
       expense: 52000,
-      profit: 110000,
+      profit: 118000,
     });
     expect(report.items[0]?.revenue).toBeGreaterThanOrEqual(
       report.items[1]?.revenue ?? 0,
@@ -370,6 +381,7 @@ describe("customer CRUD and lifecycle", () => {
       name: "Manual Entries",
       totalCost: 10000,
       expense: 2000,
+      profit: 99999,
     });
 
     const addRevenue = await apiRequest(
@@ -777,6 +789,7 @@ describe("customer CRUD and lifecycle", () => {
           serviceName: "Website maintenance",
           serviceCategory: "digital_solutions",
           totalCost: 12000.5,
+          expense: 9500.5,
           profit: 2500,
           serviceDeliveredOn: "2026-01-15",
           renewalOn: "2027-01-15",
@@ -805,6 +818,7 @@ describe("customer CRUD and lifecycle", () => {
           serviceName: "Website maintenance",
           serviceCategory: "digital_solutions",
           totalCost: 12000.5,
+          expense: 9500.5,
           profit: 2500,
           serviceDeliveredOn: "2026-01-15",
           renewalOn: "2027-01-15",

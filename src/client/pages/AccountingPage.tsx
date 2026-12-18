@@ -129,7 +129,7 @@ export function AccountingPage() {
     <div className="space-y-5">
       <PageHeader
         title="Accounting"
-        description="Revenue, expense and net profit for every active client, based on recorded services."
+        description="Revenue, expense and net profit for every active client, from services and manual entries."
       />
 
       {accountingQuery.isPending ? (

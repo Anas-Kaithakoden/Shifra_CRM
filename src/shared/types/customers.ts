@@ -56,7 +56,6 @@ export interface CustomerServiceInput {
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
   expense?: number;
-  profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;
 }
@@ -66,7 +65,6 @@ export interface CustomerServiceUpdateInput {
   serviceCategory?: CustomerServiceCategory | null;
   totalCost?: number | null;
   expense?: number | null;
-  profit?: number | null;
   serviceDeliveredOn?: string | null;
   renewalOn?: string | null;
 }
@@ -361,7 +359,6 @@ export interface ConvertLeadCustomerInput {
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
   expense?: number;
-  profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;
   assignedTo?: string;

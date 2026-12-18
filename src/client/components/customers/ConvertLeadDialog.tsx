@@ -60,7 +60,7 @@ interface CreateFormState {
   serviceName: string;
   serviceCategory: CustomerServiceCategory | "";
   totalCost: string;
-  profit: string;
+  expense: string;
   serviceDeliveredOn: string;
   renewalOn: string;
   assignedTo: string;
@@ -84,7 +84,7 @@ function buildForm(lead: LeadDto): CreateFormState {
     serviceName: lead.serviceInterest ?? "",
     serviceCategory: "",
     totalCost: lead.estimatedValue !== null ? String(lead.estimatedValue) : "",
-    profit: "",
+    expense: "",
     serviceDeliveredOn: "",
     renewalOn: "",
     assignedTo: lead.assignedTo ?? "",
@@ -178,6 +178,8 @@ export function ConvertLeadDialog({
   const [suggestionApplied, setSuggestionApplied] = useState(false);
   const debouncedSearch = useDebounce(customerSearch, 250);
   const canAssign = hasPermission(user, PERMISSIONS.CUSTOMERS_ASSIGN);
+  const derivedProfit =
+    (parseAmount(form.totalCost) ?? 0) - (parseAmount(form.expense) ?? 0);
 
   useEffect(() => {
     if (!open) {
@@ -275,7 +277,7 @@ export function ConvertLeadDialog({
           serviceName: form.serviceName.trim() || undefined,
           serviceCategory: form.serviceCategory || undefined,
           totalCost: parseAmount(form.totalCost),
-          profit: parseAmount(form.profit),
+          expense: parseAmount(form.expense),
           serviceDeliveredOn: form.serviceDeliveredOn || undefined,
           renewalOn: form.renewalOn || undefined,
           assignedTo: canAssign ? form.assignedTo || undefined : undefined,
@@ -690,7 +692,7 @@ export function ConvertLeadDialog({
                   ))}
                 </Select>
                 <Input
-                  label="Total cost (₹)"
+                  label="Revenue (₹)"
                   type="number"
                   min="0"
                   step="0.01"
@@ -705,19 +707,31 @@ export function ConvertLeadDialog({
                   placeholder="0.00"
                 />
                 <Input
-                  label="Profit (₹)"
+                  label="Expense (₹)"
                   type="number"
+                  min="0"
                   step="0.01"
                   inputMode="decimal"
-                  value={form.profit}
+                  value={form.expense}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
-                      profit: event.target.value,
+                      expense: event.target.value,
                     }))
                   }
                   placeholder="0.00"
                 />
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  <p className="text-xs font-medium text-slate-500">
+                    Profit (₹)
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                    {formatCurrencyInr(derivedProfit)}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Calculated as revenue minus expense.
+                  </p>
+                </div>
                 <Input
                   label="Service delivered on"
                   type="date"

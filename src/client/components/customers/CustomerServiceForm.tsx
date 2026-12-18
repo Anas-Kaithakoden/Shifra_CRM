@@ -7,6 +7,7 @@ import {
 } from "../../../shared/constants/customers";
 import { useToast } from "../../hooks/useToast";
 import { ApiError } from "../../lib/api";
+import { formatCurrencyInr } from "../../lib/format";
 import { customersService } from "../../services/customers.service";
 import { Button, Input, Modal, Select } from "../ui";
 
@@ -26,7 +27,6 @@ export function CustomerServiceForm({
     useState<CustomerServiceCategory | "">("");
   const [totalCost, setTotalCost] = useState("");
   const [expense, setExpense] = useState("");
-  const [profit, setProfit] = useState("");
   const [serviceDeliveredOn, setServiceDeliveredOn] = useState("");
   const [renewalOn, setRenewalOn] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -39,26 +39,19 @@ export function CustomerServiceForm({
     setServiceCategory("");
     setTotalCost("");
     setExpense("");
-    setProfit("");
     setServiceDeliveredOn("");
     setRenewalOn("");
     setFormError(null);
   }, [open]);
+
+  const derivedProfit =
+    (totalCost ? Number(totalCost) : 0) - (expense ? Number(expense) : 0);
 
   const updateFinancial = (field: "revenue" | "expense", value: string) => {
     if (field === "revenue") {
       setTotalCost(value);
     } else {
       setExpense(value);
-    }
-    const revenue = Number(field === "revenue" ? value : totalCost);
-    const cost = Number(field === "expense" ? value : expense);
-    const revenueValue = Number.isFinite(revenue) && value !== "" ? revenue : 0;
-    const expenseValue = Number.isFinite(cost) && value !== "" ? cost : 0;
-    if (field === "revenue" || field === "expense") {
-      if (totalCost !== "" || expense !== "" || value !== "") {
-        setProfit(String(revenueValue - expenseValue));
-      }
     }
   };
 
@@ -69,7 +62,6 @@ export function CustomerServiceForm({
         serviceCategory: serviceCategory || undefined,
         totalCost: totalCost ? Number(totalCost) : undefined,
         expense: expense ? Number(expense) : undefined,
-        profit: profit ? Number(profit) : undefined,
         serviceDeliveredOn: serviceDeliveredOn || undefined,
         renewalOn: renewalOn || undefined,
       }),
@@ -190,16 +182,15 @@ export function CustomerServiceForm({
             placeholder="0.00"
             hint="Direct cost of delivering this service."
           />
-          <Input
-            label="Profit (₹)"
-            type="number"
-            step="0.01"
-            inputMode="decimal"
-            value={profit}
-            onChange={(event) => setProfit(event.target.value)}
-            placeholder="0.00"
-            hint="Defaults to revenue minus expense; edit to override."
-          />
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <p className="text-xs font-medium text-slate-500">Profit (₹)</p>
+            <p className="mt-0.5 text-sm font-semibold text-slate-900">
+              {formatCurrencyInr(derivedProfit)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Calculated as revenue minus expense.
+            </p>
+          </div>
           <Input
             label="Service delivered on"
             type="date"

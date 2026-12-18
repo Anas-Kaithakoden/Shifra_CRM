@@ -57,7 +57,6 @@ export interface CustomerCreateInput {
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
   expense?: number;
-  profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;
   status?: "active" | "inactive";
@@ -83,7 +82,6 @@ export interface CustomerUpdateInput {
   serviceCategory?: CustomerServiceCategory | null;
   totalCost?: number | null;
   expense?: number | null;
-  profit?: number | null;
   serviceDeliveredOn?: string | null;
   renewalOn?: string | null;
   status?: "active" | "inactive";

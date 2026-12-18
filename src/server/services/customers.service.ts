@@ -233,7 +233,6 @@ const PRIMARY_SERVICE_FIELDS = [
   "serviceCategory",
   "totalCost",
   "expense",
-  "profit",
   "serviceDeliveredOn",
   "renewalOn",
 ] as const;
@@ -289,7 +288,6 @@ async function syncPrimaryCustomerService(
     serviceCategory: customer.serviceCategory ?? null,
     totalCost: customer.totalCost ?? null,
     expense: customer.expense ?? null,
-    profit: customer.profit ?? null,
     serviceDeliveredOn: customer.serviceDeliveredOn ?? null,
     renewalOn: customer.renewalOn ?? null,
     renewalReminderFor: null,
@@ -460,7 +458,6 @@ export async function addCustomerServiceForActor(
     serviceCategory: input.serviceCategory,
     totalCost: input.totalCost,
     expense: input.expense,
-    profit: input.profit,
     serviceDeliveredOn: input.serviceDeliveredOn,
     renewalOn: input.renewalOn,
     createdBy: actor.id,
@@ -659,7 +656,6 @@ export async function createCustomerForActor(
       serviceCategory: input.serviceCategory ?? null,
       totalCost: input.totalCost ?? null,
       expense: input.expense ?? null,
-      profit: input.profit ?? null,
       serviceDeliveredOn: input.serviceDeliveredOn ?? null,
       renewalOn: input.renewalOn ?? null,
       status: input.status,
@@ -693,7 +689,6 @@ export async function createCustomerForActor(
       input.serviceCategory ||
       input.totalCost !== undefined ||
       input.expense !== undefined ||
-      input.profit !== undefined ||
       input.serviceDeliveredOn ||
       input.renewalOn,
   );
@@ -705,7 +700,6 @@ export async function createCustomerForActor(
       serviceCategory: input.serviceCategory ?? null,
       totalCost: input.totalCost ?? null,
       expense: input.expense ?? null,
-      profit: input.profit ?? null,
       serviceDeliveredOn: input.serviceDeliveredOn ?? null,
       renewalOn: input.renewalOn ?? null,
       renewalReminderFor: null,
@@ -883,7 +877,6 @@ export async function updateCustomerForActor(
     "serviceCategory",
     "totalCost",
     "expense",
-    "profit",
     "serviceDeliveredOn",
     "renewalOn",
   ] as const;
@@ -1868,7 +1861,6 @@ export async function convertLeadToCustomerForActor(
     serviceCategory: requested?.serviceCategory,
     totalCost: requested?.totalCost,
     expense: requested?.expense,
-    profit: requested?.profit,
     serviceDeliveredOn: requested?.serviceDeliveredOn,
     renewalOn: requested?.renewalOn,
     status: "active",
