@@ -10,6 +10,7 @@ import type { AuthUserDto } from "../../shared/types/api";
 import type {
   AccountingSummaryDto,
   ConvertLeadResultDto,
+  CustomerAccountingEntryDto,
   CustomerActivityDto,
   CustomerContactDto,
   CustomerDashboardStatsDto,
@@ -50,6 +51,13 @@ import {
   type CustomerWithRelations,
 } from "../db/queries/customers.queries";
 import {
+  deleteCustomerAccountingEntryById,
+  findCustomerAccountingEntryById,
+  insertCustomerAccountingEntry,
+  listCustomerAccountingEntries,
+  listCustomerAccountingEntryTotals,
+} from "../db/queries/customer-accounting-entries.queries";
+import {
   insertCustomerService,
   listCustomerFinancials,
   updateCustomerServiceById,
@@ -65,6 +73,7 @@ import { findUserById } from "../db/queries/users.queries";
 import type {
   CustomerContactRow,
   CustomerRow,
+  NewCustomerAccountingEntryRow,
   NewCustomerContactRow,
   NewCustomerRow,
   NewCustomerServiceRow,
@@ -85,6 +94,8 @@ import {
 } from "./customer-activity.service";
 import {
   toAccountingClientDto,
+  toAccountingEntryDtoFromRow,
+  toCustomerAccountingEntryDto,
   toCustomerActivityDto,
   toCustomerActivityDtoFromRow,
   toCustomerContactDto,
@@ -98,6 +109,7 @@ import { recordLeadActivity } from "./lead-activity.service";
 import { canViewLead } from "./lead-access";
 import type {
   ConvertLeadSchemaInput,
+  CreateCustomerAccountingEntryInput,
   CreateCustomerActivityInput,
   CreateCustomerContactInput,
   CreateCustomerInput,
@@ -341,9 +353,18 @@ export async function getCustomerAccountingForActor(
   db: AppDatabase,
   actor: AuthUserDto,
 ): Promise<AccountingSummaryDto> {
-  const rows = await listCustomerFinancials(db, toCustomerAccessScope(actor));
+  const access = toCustomerAccessScope(actor);
+  const [rows, manualTotals] = await Promise.all([
+    listCustomerFinancials(db, access),
+    listCustomerAccountingEntryTotals(db, access),
+  ]);
+  const manualByCustomer = new Map(
+    manualTotals.map((totals) => [totals.customerId, totals]),
+  );
   const items = rows
-    .map(toAccountingClientDto)
+    .map((row) =>
+      toAccountingClientDto(row, manualByCustomer.get(row.customer.id)),
+    )
     .sort(
       (a, b) =>
         b.revenue - a.revenue ||
@@ -370,14 +391,23 @@ export async function getCustomerForActor(
   id: string,
 ): Promise<CustomerDetailDto> {
   const row = await getCustomerRowForActor(db, actor, id);
-  const [contacts, services, leads, stats] = await Promise.all([
-    listCustomerContacts(db, id),
-    listCustomerServices(db, id),
-    listCustomerLeads(db, id),
-    countCustomerLeads(db, id),
-  ]);
+  const [contacts, services, accountingEntries, leads, stats] =
+    await Promise.all([
+      listCustomerContacts(db, id),
+      listCustomerServices(db, id),
+      listCustomerAccountingEntries(db, id),
+      listCustomerLeads(db, id),
+      countCustomerLeads(db, id),
+    ]);
 
-  return toCustomerDetailDto({ row, contacts, services, leads, stats });
+  return toCustomerDetailDto({
+    row,
+    contacts,
+    services,
+    accountingEntries,
+    leads,
+    stats,
+  });
 }
 
 export async function listCustomerRenewalsForActor(
@@ -446,6 +476,99 @@ export async function addCustomerServiceForActor(
     metadata: { serviceId: service.id, serviceName: service.serviceName },
   });
   return toCustomerServiceDto(service);
+}
+
+export async function listCustomerAccountingEntriesForActor(
+  db: AppDatabase,
+  actor: AuthUserDto,
+  customerId: string,
+): Promise<CustomerAccountingEntryDto[]> {
+  await getCustomerRowForActor(db, actor, customerId);
+  const rows = await listCustomerAccountingEntries(db, customerId);
+  return rows.map(toCustomerAccountingEntryDto);
+}
+
+export async function addCustomerAccountingEntryForActor(
+  db: AppDatabase,
+  actor: AuthUserDto,
+  customerId: string,
+  input: CreateCustomerAccountingEntryInput,
+  ipAddress: string | null,
+): Promise<CustomerAccountingEntryDto> {
+  const customer = await getCustomerRowForActor(db, actor, customerId);
+  if (!canManageCustomer(actor, customer.customer)) {
+    throw forbidden("You cannot add accounting entries for this customer.");
+  }
+  if (customer.customer.status === "archived") {
+    throw conflict(
+      "customer_archived",
+      "Restore this customer before adding accounting entries.",
+    );
+  }
+
+  const now = nowIso();
+  const values: NewCustomerAccountingEntryRow = {
+    id: newId(),
+    customerId,
+    entryType: input.entryType,
+    amount: input.amount,
+    occurredOn: input.occurredOn,
+    note: input.note ?? null,
+    createdBy: actor.id,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const entry = await insertCustomerAccountingEntry(db, values);
+  await recordCustomerAudit(db, {
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.CUSTOMER_ACCOUNTING_ENTRY_ADDED,
+    customerId,
+    ipAddress,
+    metadata: {
+      entryId: entry.id,
+      entryType: entry.entryType,
+      amount: entry.amount,
+      occurredOn: entry.occurredOn,
+    },
+  });
+  return toAccountingEntryDtoFromRow(entry);
+}
+
+export async function removeCustomerAccountingEntryForActor(
+  db: AppDatabase,
+  actor: AuthUserDto,
+  customerId: string,
+  entryId: string,
+  ipAddress: string | null,
+): Promise<void> {
+  const customer = await getCustomerRowForActor(db, actor, customerId);
+  if (!canManageCustomer(actor, customer.customer)) {
+    throw forbidden("You cannot remove accounting entries for this customer.");
+  }
+  if (customer.customer.status === "archived") {
+    throw conflict(
+      "customer_archived",
+      "Restore this customer before removing accounting entries.",
+    );
+  }
+
+  const entry = await findCustomerAccountingEntryById(db, customerId, entryId);
+  if (!entry) {
+    throw notFound("Accounting entry not found.");
+  }
+  await deleteCustomerAccountingEntryById(db, customerId, entryId);
+  await recordCustomerAudit(db, {
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.CUSTOMER_ACCOUNTING_ENTRY_REMOVED,
+    customerId,
+    ipAddress,
+    metadata: {
+      entryId: entry.id,
+      entryType: entry.entryType,
+      amount: entry.amount,
+      occurredOn: entry.occurredOn,
+    },
+  });
 }
 
 export async function checkDuplicateCustomersForActor(

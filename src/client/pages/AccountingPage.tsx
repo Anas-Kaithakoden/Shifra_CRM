@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   IndianRupee,
+  Plus,
   Search,
   TrendingUp,
   Wallet,
@@ -14,8 +15,10 @@ import {
 } from "../../shared/constants/customers";
 import type { AccountingClientDto } from "../../shared/types/customers";
 import { customersService } from "../services/customers.service";
+import { CustomerAccountingEntryForm } from "../components/customers";
 import {
   Badge,
+  Button,
   Card,
   CardBody,
   CardHeader,
@@ -37,7 +40,13 @@ const STATUS_VARIANTS: Record<
   archived: "neutral",
 };
 
-function AccountingRow({ client }: { client: AccountingClientDto }) {
+function AccountingRow({
+  client,
+  onAddEntry,
+}: {
+  client: AccountingClientDto;
+  onAddEntry: (client: AccountingClientDto) => void;
+}) {
   return (
     <tr className="transition-colors hover:bg-slate-50/80">
       <td className="px-4 py-3">
@@ -71,12 +80,29 @@ function AccountingRow({ client }: { client: AccountingClientDto }) {
       <td className="px-4 py-3 text-right text-xs text-slate-400">
         {client.serviceCount}
       </td>
+      <td className="px-4 py-3 text-right text-xs text-slate-400">
+        {client.entryCount}
+      </td>
+      <td className="px-4 py-3 text-right">
+        <Button
+          size="sm"
+          variant="outline"
+          leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+          onClick={() => onAddEntry(client)}
+        >
+          Add entry
+        </Button>
+      </td>
     </tr>
   );
 }
 
 export function AccountingPage() {
   const [search, setSearch] = useState("");
+  const [entryTarget, setEntryTarget] = useState<{
+    customerId: string;
+    label: string;
+  } | null>(null);
   const accountingQuery = useQuery({
     queryKey: ["customers", "accounting"],
     queryFn: () => customersService.accounting(),
@@ -173,7 +199,7 @@ export function AccountingPage() {
                 />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[46rem] text-sm">
+                  <table className="w-full min-w-[56rem] text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       <tr>
                         <th className="px-4 py-2.5">Client</th>
@@ -182,11 +208,22 @@ export function AccountingPage() {
                         <th className="px-4 py-2.5 text-right">Expense</th>
                         <th className="px-4 py-2.5 text-right">Profit</th>
                         <th className="px-4 py-2.5 text-right">Services</th>
+                        <th className="px-4 py-2.5 text-right">Entries</th>
+                        <th className="px-4 py-2.5 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {items.map((client) => (
-                        <AccountingRow key={client.customerId} client={client} />
+                        <AccountingRow
+                          key={client.customerId}
+                          client={client}
+                          onAddEntry={(target) =>
+                            setEntryTarget({
+                              customerId: target.customerId,
+                              label: target.businessName ?? target.customerName,
+                            })
+                          }
+                        />
                       ))}
                     </tbody>
                   </table>
@@ -196,6 +233,13 @@ export function AccountingPage() {
           </Card>
         </>
       ) : null}
+
+      <CustomerAccountingEntryForm
+        open={entryTarget !== null}
+        onClose={() => setEntryTarget(null)}
+        customerId={entryTarget?.customerId ?? ""}
+        customerLabel={entryTarget?.label}
+      />
     </div>
   );
 }

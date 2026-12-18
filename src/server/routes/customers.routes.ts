@@ -10,6 +10,7 @@ import { requireAuth, requirePermission } from "../middleware/auth";
 import { requireCsrf } from "../middleware/csrf";
 import { idParamSchema } from "../schemas/common.schema";
 import {
+  createCustomerAccountingEntrySchema,
   createCustomerActivitySchema,
   createCustomerContactSchema,
   createCustomerNoteSchema,
@@ -24,6 +25,7 @@ import {
   updateCustomerSchema,
 } from "../schemas/customers.schema";
 import {
+  addCustomerAccountingEntryForActor,
   addCustomerActivityForActor,
   addCustomerContactForActor,
   addCustomerNoteForActor,
@@ -35,9 +37,11 @@ import {
   getCustomerAccountingForActor,
   getCustomerForActor,
   linkLeadToCustomerForActor,
+  listCustomerAccountingEntriesForActor,
   listCustomerActivitiesForActor,
   listCustomerRenewalsForActor,
   listCustomersForActor,
+  removeCustomerAccountingEntryForActor,
   removeCustomerContactForActor,
   restoreCustomerForActor,
   updateCustomerContactForActor,
@@ -47,6 +51,11 @@ import {
 const contactParamsSchema = z.object({
   id: z.uuid("Invalid customer identifier."),
   contactId: z.uuid("Invalid contact identifier."),
+});
+
+const accountingEntryParamsSchema = z.object({
+  id: z.uuid("Invalid customer identifier."),
+  entryId: z.uuid("Invalid accounting entry identifier."),
 });
 
 export const customersRoutes = new Hono<AppEnv>();
@@ -333,6 +342,61 @@ customersRoutes.post(
       getClientIp(c),
     );
     return ok(c, { service }, 201);
+  },
+);
+
+customersRoutes.get(
+  "/:id/accounting-entries",
+  requireAuth,
+  requirePermission(PERMISSIONS.CUSTOMERS_READ),
+  async (c) => {
+    const { id } = parseParams(c, idParamSchema);
+    const db = createDb(c.env.DB);
+    const entries = await listCustomerAccountingEntriesForActor(
+      db,
+      c.get("user"),
+      id,
+    );
+    return ok(c, { entries });
+  },
+);
+
+customersRoutes.post(
+  "/:id/accounting-entries",
+  requireAuth,
+  requireCsrf,
+  requirePermission(PERMISSIONS.CUSTOMERS_UPDATE),
+  async (c) => {
+    const { id } = parseParams(c, idParamSchema);
+    const input = await parseJson(c, createCustomerAccountingEntrySchema);
+    const db = createDb(c.env.DB);
+    const entry = await addCustomerAccountingEntryForActor(
+      db,
+      c.get("user"),
+      id,
+      input,
+      getClientIp(c),
+    );
+    return ok(c, { entry }, 201);
+  },
+);
+
+customersRoutes.delete(
+  "/:id/accounting-entries/:entryId",
+  requireAuth,
+  requireCsrf,
+  requirePermission(PERMISSIONS.CUSTOMERS_UPDATE),
+  async (c) => {
+    const { id, entryId } = parseParams(c, accountingEntryParamsSchema);
+    const db = createDb(c.env.DB);
+    await removeCustomerAccountingEntryForActor(
+      db,
+      c.get("user"),
+      id,
+      entryId,
+      getClientIp(c),
+    );
+    return ok(c, { removed: true });
   },
 );
 

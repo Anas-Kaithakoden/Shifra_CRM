@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CUSTOMER_ACCOUNTING_ENTRY_TYPES,
   CUSTOMER_ACTIVITY_TYPES,
   CUSTOMER_SERVICE_CATEGORIES,
   CUSTOMER_SORT_FIELDS,
@@ -189,6 +190,16 @@ export const createCustomerServiceSchema = z.object({
   renewalOn: optionalDateSchema,
 });
 
+export const createCustomerAccountingEntrySchema = z.object({
+  entryType: z.enum(CUSTOMER_ACCOUNTING_ENTRY_TYPES),
+  amount: z.coerce
+    .number()
+    .finite()
+    .positive("Enter an amount greater than zero."),
+  occurredOn: z.iso.date("Enter a valid date."),
+  note: optionalTrimmedText(500, "Note"),
+});
+
 export const listCustomersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -349,6 +360,9 @@ export type CreateCustomerInput = z.infer<typeof createCustomerSchema>;
 export type UpdateCustomerInput = z.infer<typeof updateCustomerSchema>;
 export type CreateCustomerServiceInput = z.infer<
   typeof createCustomerServiceSchema
+>;
+export type CreateCustomerAccountingEntryInput = z.infer<
+  typeof createCustomerAccountingEntrySchema
 >;
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;
 export type DuplicateCustomerQuery = z.infer<

@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import {
+  CUSTOMER_ACCOUNTING_ENTRY_TYPES,
   CUSTOMER_ACTIVITY_TYPES,
   CUSTOMER_SERVICE_CATEGORIES,
   CUSTOMER_STATUSES,
@@ -372,6 +373,53 @@ export const customerServices = sqliteTable(
     check(
       "customer_services_renewal_on_check",
       sql`${table.renewalOn} is null or date(${table.renewalOn}) = ${table.renewalOn}`,
+    ),
+  ],
+);
+
+export const customerAccountingEntries = sqliteTable(
+  "customer_accounting_entries",
+  {
+    id: text("id").primaryKey(),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    entryType: text("entry_type", {
+      enum: CUSTOMER_ACCOUNTING_ENTRY_TYPES,
+    }).notNull(),
+    amount: real("amount").notNull(),
+    /** Date the revenue was received or the expense was paid, YYYY-MM-DD. */
+    occurredOn: text("occurred_on").notNull(),
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at").notNull().default(nowSql),
+    updatedAt: text("updated_at").notNull().default(nowSql),
+  },
+  (table) => [
+    index("customer_accounting_entries_customer_id_idx").on(table.customerId),
+    index("customer_accounting_entries_occurred_on_idx").on(table.occurredOn),
+    index("customer_accounting_entries_customer_date_idx").on(
+      table.customerId,
+      table.occurredOn,
+    ),
+    index("customer_accounting_entries_created_by_idx").on(table.createdBy),
+    check(
+      "customer_accounting_entries_type_check",
+      sql`${table.entryType} in ('revenue', 'expense')`,
+    ),
+    check(
+      "customer_accounting_entries_amount_check",
+      sql`${table.amount} > 0`,
+    ),
+    check(
+      "customer_accounting_entries_occurred_on_check",
+      sql`date(${table.occurredOn}) = ${table.occurredOn}`,
+    ),
+    check(
+      "customer_accounting_entries_note_length_check",
+      sql`${table.note} is null or length(${table.note}) <= 500`,
     ),
   ],
 );
@@ -798,6 +846,10 @@ export type CustomerRow = typeof customers.$inferSelect;
 export type NewCustomerRow = typeof customers.$inferInsert;
 export type CustomerServiceRow = typeof customerServices.$inferSelect;
 export type NewCustomerServiceRow = typeof customerServices.$inferInsert;
+export type CustomerAccountingEntryRow =
+  typeof customerAccountingEntries.$inferSelect;
+export type NewCustomerAccountingEntryRow =
+  typeof customerAccountingEntries.$inferInsert;
 export type CustomerContactRow = typeof customerContacts.$inferSelect;
 export type NewCustomerContactRow = typeof customerContacts.$inferInsert;
 export type CustomerActivityRow = typeof customerActivities.$inferSelect;

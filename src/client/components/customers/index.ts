@@ -5,6 +5,8 @@ export {
 } from "./badges";
 export { ContactForm } from "./ContactForm";
 export { ConvertLeadDialog } from "./ConvertLeadDialog";
+export { CustomerAccountingEntriesCard } from "./CustomerAccountingEntriesCard";
+export { CustomerAccountingEntryForm } from "./CustomerAccountingEntryForm";
 export { CustomerActivityForm } from "./CustomerActivityForm";
 export { CustomerContacts } from "./CustomerContacts";
 export { CustomerForm } from "./CustomerForm";

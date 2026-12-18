@@ -1,4 +1,5 @@
 import type {
+  CustomerAccountingEntryType,
   CustomerActivityType,
   CustomerServiceCategory,
   CustomerStatus,
@@ -68,6 +69,27 @@ export interface CustomerServiceUpdateInput {
   profit?: number | null;
   serviceDeliveredOn?: string | null;
   renewalOn?: string | null;
+}
+
+export interface CustomerAccountingEntryDto {
+  id: string;
+  customerId: string;
+  entryType: CustomerAccountingEntryType;
+  amount: number;
+  /** Date the revenue was received or the expense was paid, YYYY-MM-DD. */
+  occurredOn: string;
+  note: string | null;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomerAccountingEntryInput {
+  entryType: CustomerAccountingEntryType;
+  amount: number;
+  occurredOn: string;
+  note?: string;
 }
 
 export type RenewalFilter =
@@ -218,7 +240,9 @@ export interface CustomerFinancialSummaryDto {
   expense: number;
   profit: number;
   serviceCount: number;
-  /** Where the amounts came from: service history or the legacy customer row. */
+  /** Number of manually recorded revenue/expense entries included above. */
+  entryCount: number;
+  /** Where the base amounts came from: service history or the legacy row. */
   source: "services" | "customer";
 }
 
@@ -227,6 +251,7 @@ export interface CustomerDetailDto extends CustomerDto {
   primaryContact: CustomerContactDto | null;
   leads: CustomerLeadDto[];
   services: CustomerServiceDto[];
+  accountingEntries: CustomerAccountingEntryDto[];
   stats: CustomerSummaryCounts;
   financials: CustomerFinancialSummaryDto;
   lastActivityAt: string | null;
@@ -243,6 +268,7 @@ export interface AccountingClientDto {
   expense: number;
   profit: number;
   serviceCount: number;
+  entryCount: number;
 }
 
 export interface AccountingSummaryDto {

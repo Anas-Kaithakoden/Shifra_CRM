@@ -10,6 +10,8 @@ import type {
 import type {
   AccountingSummaryDto,
   ConvertLeadInput,
+  CustomerAccountingEntryDto,
+  CustomerAccountingEntryInput,
   ConvertLeadResultDto,
   CustomerActivityDto,
   CustomerContactDto,
@@ -281,6 +283,29 @@ export const customersService = {
       `/customers/${id}/services`,
       { method: "POST", body: input },
     ).then((result) => result.service);
+  },
+
+  listAccountingEntries(id: string): Promise<CustomerAccountingEntryDto[]> {
+    return apiRequest<{ entries: CustomerAccountingEntryDto[] }>(
+      `/customers/${id}/accounting-entries`,
+    ).then((result) => result.entries);
+  },
+
+  addAccountingEntry(
+    id: string,
+    input: CustomerAccountingEntryInput,
+  ): Promise<CustomerAccountingEntryDto> {
+    return apiRequest<{ entry: CustomerAccountingEntryDto }>(
+      `/customers/${id}/accounting-entries`,
+      { method: "POST", body: input },
+    ).then((result) => result.entry);
+  },
+
+  removeAccountingEntry(id: string, entryId: string): Promise<void> {
+    return apiRequest<{ removed: boolean }>(
+      `/customers/${id}/accounting-entries/${entryId}`,
+      { method: "DELETE" },
+    ).then(() => undefined);
   },
 
   accounting(): Promise<AccountingSummaryDto> {

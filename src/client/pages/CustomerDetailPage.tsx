@@ -61,6 +61,7 @@ import {
 } from "../components/ui";
 import {
   ContactForm,
+  CustomerAccountingEntriesCard,
   CustomerActivityForm,
   CustomerContacts,
   CustomerForm,
@@ -704,6 +705,12 @@ export function CustomerDetailPage() {
                   </InfoRow>
                 </CardBody>
               </Card>
+
+              <CustomerAccountingEntriesCard
+                customerId={customer.id}
+                entries={customer.accountingEntries}
+                canManage={canUpdate && !isArchived}
+              />
 
               <Card>
                 <CardHeader

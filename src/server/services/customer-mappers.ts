@@ -1,6 +1,7 @@
 import type { Role } from "../../shared/types/roles";
 import type {
   AccountingClientDto,
+  CustomerAccountingEntryDto,
   CustomerActivityDto,
   CustomerContactDto,
   CustomerDetailDto,
@@ -20,12 +21,17 @@ import type {
   CustomerWithRelations,
 } from "../db/queries/customers.queries";
 import type {
+  CustomerAccountingEntryTotals,
+  CustomerAccountingEntryWithUser,
+} from "../db/queries/customer-accounting-entries.queries";
+import type {
   CustomerFinancialRow,
   RenewalWithCustomer,
 } from "../db/queries/customer-services.queries";
 import type {
   CustomerContactRow,
   CustomerActivityRow,
+  CustomerAccountingEntryRow,
   CustomerRow,
   CustomerServiceRow,
 } from "../db/schema";
@@ -67,10 +73,11 @@ export function deriveProfit(
   return null;
 }
 
-/** Aggregate a customer's service financials, falling back to legacy columns. */
+/** Aggregate a customer's service financials and manually recorded entries. */
 export function summarizeCustomerFinancials(
   customer: CustomerRow,
   services: CustomerServiceRow[],
+  entries: CustomerAccountingEntryRow[] = [],
 ): CustomerFinancialSummaryDto {
   const hasServiceFinancials = services.some(
     (service) =>
@@ -78,50 +85,109 @@ export function summarizeCustomerFinancials(
       service.expense !== null ||
       service.profit !== null,
   );
-  if (hasServiceFinancials) {
-    return services.reduce<CustomerFinancialSummaryDto>(
-      (totals, service) => {
-        totals.revenue += service.totalCost ?? 0;
-        totals.expense += service.expense ?? 0;
-        totals.profit +=
-          deriveProfit(service.totalCost, service.expense, service.profit) ?? 0;
-        totals.serviceCount += 1;
-        return totals;
-      },
-      {
-        revenue: 0,
-        expense: 0,
-        profit: 0,
+  const base: CustomerFinancialSummaryDto = hasServiceFinancials
+    ? services.reduce<CustomerFinancialSummaryDto>(
+        (totals, service) => {
+          totals.revenue += service.totalCost ?? 0;
+          totals.expense += service.expense ?? 0;
+          totals.profit +=
+            deriveProfit(service.totalCost, service.expense, service.profit) ?? 0;
+          totals.serviceCount += 1;
+          return totals;
+        },
+        {
+          revenue: 0,
+          expense: 0,
+          profit: 0,
+          serviceCount: 0,
+          entryCount: 0,
+          source: "services",
+        },
+      )
+    : {
+        revenue: customer.totalCost ?? 0,
+        expense: customer.expense ?? 0,
+        profit:
+          deriveProfit(customer.totalCost, customer.expense, customer.profit) ?? 0,
         serviceCount: 0,
-        source: "services",
-      },
-    );
-  }
+        entryCount: 0,
+        source: "customer",
+      };
+
+  const manualRevenue = entries.reduce(
+    (sum, entry) =>
+      entry.entryType === "revenue" ? sum + entry.amount : sum,
+    0,
+  );
+  const manualExpense = entries.reduce(
+    (sum, entry) =>
+      entry.entryType === "expense" ? sum + entry.amount : sum,
+    0,
+  );
 
   return {
-    revenue: customer.totalCost ?? 0,
-    expense: customer.expense ?? 0,
-    profit:
-      deriveProfit(customer.totalCost, customer.expense, customer.profit) ?? 0,
-    serviceCount: 0,
-    source: "customer",
+    ...base,
+    revenue: base.revenue + manualRevenue,
+    expense: base.expense + manualExpense,
+    // Manual entries always adjust profit, even when a service profit was
+    // entered explicitly rather than derived.
+    profit: base.profit + manualRevenue - manualExpense,
+    entryCount: entries.length,
   };
 }
 
 export function toAccountingClientDto(
   row: CustomerFinancialRow,
+  manual: CustomerAccountingEntryTotals | undefined,
 ): AccountingClientDto {
   const { customer } = row;
+  const manualRevenue = manual?.revenue ?? 0;
+  const manualExpense = manual?.expense ?? 0;
   return {
     customerId: customer.id,
     customerNumber: customer.customerNumber,
     customerName: customer.name,
     businessName: customer.businessName,
     status: customer.status,
-    revenue: row.revenue,
-    expense: row.expense,
-    profit: row.profit,
+    revenue: row.revenue + manualRevenue,
+    expense: row.expense + manualExpense,
+    profit: row.profit + manualRevenue - manualExpense,
     serviceCount: row.serviceCount,
+    entryCount: manual?.entryCount ?? 0,
+  };
+}
+
+export function toCustomerAccountingEntryDto(
+  row: CustomerAccountingEntryWithUser,
+): CustomerAccountingEntryDto {
+  return {
+    id: row.entry.id,
+    customerId: row.entry.customerId,
+    entryType: row.entry.entryType,
+    amount: row.entry.amount,
+    occurredOn: row.entry.occurredOn,
+    note: row.entry.note,
+    createdBy: row.entry.createdBy,
+    createdByName: row.user?.fullName ?? null,
+    createdAt: row.entry.createdAt,
+    updatedAt: row.entry.updatedAt,
+  };
+}
+
+export function toAccountingEntryDtoFromRow(
+  entry: CustomerAccountingEntryRow,
+): CustomerAccountingEntryDto {
+  return {
+    id: entry.id,
+    customerId: entry.customerId,
+    entryType: entry.entryType,
+    amount: entry.amount,
+    occurredOn: entry.occurredOn,
+    note: entry.note,
+    createdBy: entry.createdBy,
+    createdByName: null,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
   };
 }
 
@@ -306,6 +372,7 @@ export function toCustomerDetailDto(options: {
   row: CustomerWithRelations;
   contacts: CustomerContactRow[];
   services: CustomerServiceRow[];
+  accountingEntries: CustomerAccountingEntryWithUser[];
   leads: CustomerLeadWithUser[];
   stats: { leadCount: number; wonLeadCount: number; openLeadCount: number };
 }): CustomerDetailDto {
@@ -316,6 +383,9 @@ export function toCustomerDetailDto(options: {
     primaryContact:
       contacts.find((contact) => contact.isPrimary) ?? null,
     services: options.services.map(toCustomerServiceDto),
+    accountingEntries: options.accountingEntries.map(
+      toCustomerAccountingEntryDto,
+    ),
     leads: options.leads.map(toCustomerLeadDto),
     stats: {
       ...options.stats,
@@ -324,6 +394,7 @@ export function toCustomerDetailDto(options: {
     financials: summarizeCustomerFinancials(
       options.row.customer,
       options.services,
+      options.accountingEntries.map((row) => row.entry),
     ),
     lastActivityAt: options.row.lastActivityAt,
   };

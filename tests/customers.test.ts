@@ -5,6 +5,7 @@ import type { Paginated } from "../src/shared/types/api";
 import type {
   AccountingSummaryDto,
   ConvertLeadResultDto,
+  CustomerAccountingEntryDto,
   CustomerActivityDto,
   CustomerDashboardStatsDto,
   CustomerDetailDto,
@@ -360,6 +361,127 @@ describe("customer CRUD and lifecycle", () => {
     expect(report.items[0]?.revenue).toBeGreaterThanOrEqual(
       report.items[1]?.revenue ?? 0,
     );
+  });
+
+  it("adds and removes dated manual revenue and expense entries", async () => {
+    const owner = await createUser({ role: "owner" });
+    const auth = await login(owner.email);
+    const customer = await createCustomer(auth, {
+      name: "Manual Entries",
+      totalCost: 10000,
+      expense: 2000,
+    });
+
+    const addRevenue = await apiRequest(
+      `/api/customers/${customer.id}/accounting-entries`,
+      {
+        method: "POST",
+        auth,
+        body: {
+          entryType: "revenue",
+          amount: 5000,
+          occurredOn: "2026-01-05",
+          note: "Final payment",
+        },
+      },
+    );
+    expect(addRevenue.status).toBe(201);
+    const revenueEntry = await parseData<{ entry: CustomerAccountingEntryDto }>(
+      addRevenue,
+    );
+    expect(revenueEntry.entry).toMatchObject({
+      entryType: "revenue",
+      amount: 5000,
+      occurredOn: "2026-01-05",
+      note: "Final payment",
+      createdBy: owner.id,
+    });
+
+    const addExpense = await apiRequest(
+      `/api/customers/${customer.id}/accounting-entries`,
+      {
+        method: "POST",
+        auth,
+        body: {
+          entryType: "expense",
+          amount: 1500,
+          occurredOn: "2026-01-07",
+          note: "Advertising",
+        },
+      },
+    );
+    expect(addExpense.status).toBe(201);
+
+    const detail = await getCustomer(auth, customer.id);
+    expect(detail.accountingEntries).toHaveLength(2);
+    expect(detail.accountingEntries[0]?.occurredOn).toBe("2026-01-07");
+    expect(detail.financials).toMatchObject({
+      revenue: 15000,
+      expense: 3500,
+      profit: 11500,
+      serviceCount: 1,
+      entryCount: 2,
+    });
+
+    const response = await apiRequest("/api/customers/accounting", { auth });
+    expect(response.status).toBe(200);
+    const report = await parseData<AccountingSummaryDto>(response);
+    expect(report.items).toHaveLength(1);
+    expect(report.items[0]).toMatchObject({
+      revenue: 15000,
+      expense: 3500,
+      profit: 11500,
+      entryCount: 2,
+    });
+    expect(report.totals).toMatchObject({
+      clients: 1,
+      revenue: 15000,
+      expense: 3500,
+      profit: 11500,
+    });
+
+    const invalidAmount = await apiRequest(
+      `/api/customers/${customer.id}/accounting-entries`,
+      {
+        method: "POST",
+        auth,
+        body: {
+          entryType: "revenue",
+          amount: -1,
+          occurredOn: "2026-01-08",
+        },
+      },
+    );
+    await expectError(invalidAmount, 400, "validation_error");
+
+    const invalidDate = await apiRequest(
+      `/api/customers/${customer.id}/accounting-entries`,
+      {
+        method: "POST",
+        auth,
+        body: {
+          entryType: "expense",
+          amount: 100,
+          occurredOn: "08-01-2026",
+        },
+      },
+    );
+    await expectError(invalidDate, 400, "validation_error");
+
+    const remove = await apiRequest(
+      `/api/customers/${customer.id}/accounting-entries/${revenueEntry.entry.id}`,
+      { method: "DELETE", auth },
+    );
+    expect(remove.status).toBe(200);
+
+    const afterRemoval = await getCustomer(auth, customer.id);
+    expect(afterRemoval.accountingEntries).toHaveLength(1);
+    expect(afterRemoval.financials).toMatchObject({
+      revenue: 10000,
+      expense: 3500,
+      profit: 6500,
+      entryCount: 1,
+    });
   });
 
   it("permanently deletes a customer, unlinks leads and keeps an audit record", async () => {

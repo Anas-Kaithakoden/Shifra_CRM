@@ -45,6 +45,19 @@ export const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
 /** Usable statuses before a customer is archived. */
 export const ACTIVE_CUSTOMER_STATUSES = ["active", "inactive"] as const;
 
+export const CUSTOMER_ACCOUNTING_ENTRY_TYPES = ["revenue", "expense"] as const;
+
+export type CustomerAccountingEntryType =
+  (typeof CUSTOMER_ACCOUNTING_ENTRY_TYPES)[number];
+
+export const CUSTOMER_ACCOUNTING_ENTRY_TYPE_LABELS: Record<
+  CustomerAccountingEntryType,
+  string
+> = {
+  revenue: "Revenue",
+  expense: "Expense",
+};
+
 export const CUSTOMER_ACTIVITY_TYPES = [
   "customer_created",
   "customer_updated",
