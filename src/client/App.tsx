@@ -6,6 +6,7 @@ import {
   RequirePermission,
 } from "./components/auth/RouteGuards";
 import { AppLayout } from "./components/layout/AppLayout";
+import { AccountingPage } from "./pages/AccountingPage";
 import { AuditLogsPage } from "./pages/AuditLogsPage";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
@@ -95,6 +96,14 @@ export function App() {
               element={
                 <RequirePermission permission={PERMISSIONS.CUSTOMERS_READ}>
                   <CustomerRenewalsPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/customers/accounting"
+              element={
+                <RequirePermission permission={PERMISSIONS.CUSTOMERS_READ}>
+                  <AccountingPage />
                 </RequirePermission>
               }
             />

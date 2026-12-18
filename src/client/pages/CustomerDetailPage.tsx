@@ -26,6 +26,7 @@ import {
   Trophy,
   UserRound,
   Users,
+  Wallet,
 } from "lucide-react";
 import {
   CUSTOMER_SERVICE_CATEGORY_LABELS,
@@ -630,7 +631,7 @@ export function CustomerDetailPage() {
               <Card>
                 <CardHeader
                   title="Service &amp; financials"
-                  description="Delivery, cost and renewal details for this customer."
+                  description="Delivery, revenue, expense and renewal details for this customer."
                 />
                 <CardBody className="grid gap-5 sm:grid-cols-2">
                   <InfoRow
@@ -657,23 +658,21 @@ export function CustomerDetailPage() {
                   </InfoRow>
                   <InfoRow
                     icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
-                    label="Total cost"
+                    label="Revenue"
                   >
-                    {customer.totalCost !== null ? (
-                      formatCurrencyInr(customer.totalCost)
-                    ) : (
-                      <span className="text-slate-400">Not provided</span>
-                    )}
+                    {formatCurrencyInr(customer.financials.revenue)}
+                  </InfoRow>
+                  <InfoRow
+                    icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+                    label="Expense"
+                  >
+                    {formatCurrencyInr(customer.financials.expense)}
                   </InfoRow>
                   <InfoRow
                     icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
                     label="Profit"
                   >
-                    {customer.profit !== null ? (
-                      formatCurrencyInr(customer.profit)
-                    ) : (
-                      <span className="text-slate-400">Not provided</span>
-                    )}
+                    {formatCurrencyInr(customer.financials.profit)}
                   </InfoRow>
                   <InfoRow
                     icon={<CalendarDays className="h-4 w-4" aria-hidden="true" />}
@@ -799,6 +798,43 @@ export function CustomerDetailPage() {
 
           {tab === "service" ? (
             <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  {
+                    label: "Total revenue",
+                    value: customer.financials.revenue,
+                    icon: (
+                      <IndianRupee className="h-4 w-4" aria-hidden="true" />
+                    ),
+                  },
+                  {
+                    label: "Total expense",
+                    value: customer.financials.expense,
+                    icon: <Wallet className="h-4 w-4" aria-hidden="true" />,
+                  },
+                  {
+                    label: "Net profit",
+                    value: customer.financials.profit,
+                    icon: (
+                      <TrendingUp className="h-4 w-4" aria-hidden="true" />
+                    ),
+                  },
+                ].map((stat) => (
+                  <Card key={stat.label}>
+                    <CardBody className="py-3">
+                      <div className="flex items-center gap-2 text-slate-400">
+                        {stat.icon}
+                        <p className="text-[11px] font-semibold uppercase tracking-wide">
+                          {stat.label}
+                        </p>
+                      </div>
+                      <p className="mt-2 text-xl font-semibold text-slate-900">
+                        {formatCurrencyInr(stat.value)}
+                      </p>
+                    </CardBody>
+                  </Card>
+                ))}
+              </div>
               <Card>
                 <CardHeader
                   title="Customer services"
@@ -860,10 +896,20 @@ export function CustomerDetailPage() {
                             {service.totalCost !== null ? (
                               <div>
                                 <p className="text-[11px] text-slate-400">
-                                  Total cost
+                                  Revenue
                                 </p>
                                 <p className="font-medium text-slate-700">
                                   {formatCurrencyInr(service.totalCost)}
+                                </p>
+                              </div>
+                            ) : null}
+                            {service.expense !== null ? (
+                              <div>
+                                <p className="text-[11px] text-slate-400">
+                                  Expense
+                                </p>
+                                <p className="font-medium text-slate-700">
+                                  {formatCurrencyInr(service.expense)}
                                 </p>
                               </div>
                             ) : null}

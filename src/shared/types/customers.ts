@@ -35,7 +35,10 @@ export interface CustomerServiceDto {
   customerId: string;
   serviceName: string;
   serviceCategory: CustomerServiceCategory | null;
+  /** Amount charged to the client (revenue), in INR. */
   totalCost: number | null;
+  /** Direct expense of delivering the service, in INR. */
+  expense: number | null;
   profit: number | null;
   serviceDeliveredOn: string | null;
   renewalOn: string | null;
@@ -51,6 +54,7 @@ export interface CustomerServiceInput {
   serviceName: string;
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
+  expense?: number;
   profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;
@@ -60,6 +64,7 @@ export interface CustomerServiceUpdateInput {
   serviceName?: string;
   serviceCategory?: CustomerServiceCategory | null;
   totalCost?: number | null;
+  expense?: number | null;
   profit?: number | null;
   serviceDeliveredOn?: string | null;
   renewalOn?: string | null;
@@ -89,6 +94,7 @@ export interface CustomerRenewalDto {
   serviceName: string;
   serviceCategory: CustomerServiceCategory | null;
   totalCost: number | null;
+  expense: number | null;
   profit: number | null;
   renewalOn: string;
   daysUntilRenewal: number;
@@ -139,6 +145,7 @@ export interface CustomerDto {
   serviceName: string | null;
   serviceCategory: CustomerServiceCategory | null;
   totalCost: number | null;
+  expense: number | null;
   profit: number | null;
   serviceDeliveredOn: string | null;
   renewalOn: string | null;
@@ -205,13 +212,48 @@ export interface CustomerSummaryCounts {
   contactCount: number;
 }
 
+/** Revenue, expense and profit totals for a single customer. */
+export interface CustomerFinancialSummaryDto {
+  revenue: number;
+  expense: number;
+  profit: number;
+  serviceCount: number;
+  /** Where the amounts came from: service history or the legacy customer row. */
+  source: "services" | "customer";
+}
+
 export interface CustomerDetailDto extends CustomerDto {
   contacts: CustomerContactDto[];
   primaryContact: CustomerContactDto | null;
   leads: CustomerLeadDto[];
   services: CustomerServiceDto[];
   stats: CustomerSummaryCounts;
+  financials: CustomerFinancialSummaryDto;
   lastActivityAt: string | null;
+}
+
+/** One row in the client-by-client accounting report. */
+export interface AccountingClientDto {
+  customerId: string;
+  customerNumber: string;
+  customerName: string;
+  businessName: string | null;
+  status: CustomerStatus;
+  revenue: number;
+  expense: number;
+  profit: number;
+  serviceCount: number;
+}
+
+export interface AccountingSummaryDto {
+  items: AccountingClientDto[];
+  totals: {
+    clients: number;
+    revenue: number;
+    expense: number;
+    profit: number;
+  };
+  generatedAt: string;
 }
 
 export type CustomerDuplicateMatch = "phone" | "email" | "business_name";
@@ -292,6 +334,7 @@ export interface ConvertLeadCustomerInput {
   serviceName?: string;
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
+  expense?: number;
   profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;

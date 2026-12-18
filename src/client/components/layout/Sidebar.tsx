@@ -110,6 +110,12 @@ const CUSTOMER_NAV_ITEMS: NavItem[] = [
     icon: CalendarClock,
     permission: "customers:read",
   },
+  {
+    label: "Accounting",
+    to: "/customers/accounting",
+    icon: BarChart3,
+    permission: "customers:read",
+  },
 ];
 
 const TASK_NAV_ITEMS: NavItem[] = [

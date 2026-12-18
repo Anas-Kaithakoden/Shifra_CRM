@@ -8,6 +8,7 @@ import {
 import { PIPELINE_STAGE_LABELS } from "../../shared/constants/leads";
 import type { AuthUserDto } from "../../shared/types/api";
 import type {
+  AccountingSummaryDto,
   ConvertLeadResultDto,
   CustomerActivityDto,
   CustomerContactDto,
@@ -50,6 +51,8 @@ import {
 } from "../db/queries/customers.queries";
 import {
   insertCustomerService,
+  listCustomerFinancials,
+  updateCustomerServiceById,
   listRenewals,
   listCustomerServices,
   type RenewalListFilters,
@@ -81,6 +84,7 @@ import {
   recordCustomerAudit,
 } from "./customer-activity.service";
 import {
+  toAccountingClientDto,
   toCustomerActivityDto,
   toCustomerActivityDtoFromRow,
   toCustomerContactDto,
@@ -212,6 +216,80 @@ async function getCustomerRowForActor(
   return row;
 }
 
+const PRIMARY_SERVICE_FIELDS = [
+  "serviceName",
+  "serviceCategory",
+  "totalCost",
+  "expense",
+  "profit",
+  "serviceDeliveredOn",
+  "renewalOn",
+] as const;
+
+/** Keep the customer's first service row in sync with legacy financial fields. */
+async function syncPrimaryCustomerService(
+  db: AppDatabase,
+  customer: CustomerRow,
+  changes: Partial<NewCustomerRow>,
+  now: string,
+): Promise<void> {
+  const serviceChanges: Partial<NewCustomerRow> = {};
+  for (const field of PRIMARY_SERVICE_FIELDS) {
+    if (field in changes) {
+      (serviceChanges as Record<string, unknown>)[field] = changes[field];
+    }
+  }
+  if (Object.keys(serviceChanges).length === 0) {
+    return;
+  }
+
+  if (
+    changes.renewalOn !== undefined &&
+    (changes.renewalOn ?? null) !== customer.renewalOn
+  ) {
+    Object.assign(serviceChanges, {
+      renewalReminderFor: null,
+      renewalReminderSentAt: null,
+      renewalReminderAttemptedAt: null,
+      renewalReminderError: null,
+    });
+  }
+
+  const services = await listCustomerServices(db, customer.id);
+  if (services[0]) {
+    await updateCustomerServiceById(db, customer.id, services[0].id, {
+      ...(serviceChanges as Partial<NewCustomerServiceRow>),
+      updatedAt: now,
+    });
+    return;
+  }
+
+  const hasService = PRIMARY_SERVICE_FIELDS.some(
+    (field) => customer[field] !== null,
+  );
+  if (!hasService) {
+    return;
+  }
+  await insertCustomerService(db, {
+    id: newId(),
+    customerId: customer.id,
+    serviceName: customer.serviceName ?? "General service",
+    serviceCategory: customer.serviceCategory ?? null,
+    totalCost: customer.totalCost ?? null,
+    expense: customer.expense ?? null,
+    profit: customer.profit ?? null,
+    serviceDeliveredOn: customer.serviceDeliveredOn ?? null,
+    renewalOn: customer.renewalOn ?? null,
+    renewalReminderFor: null,
+    renewalReminderSentAt: null,
+    renewalReminderAttemptedAt: null,
+    renewalReminderError: null,
+    createdBy: customer.createdBy,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
 function contactsByCustomer(
   contacts: CustomerContactRow[],
 ): Map<string, CustomerContactRow[]> {
@@ -256,6 +334,33 @@ export async function listCustomersForActor(
       toCustomerListItemDto(row, contactMap.get(row.customer.id) ?? []),
     ),
     total,
+  };
+}
+
+export async function getCustomerAccountingForActor(
+  db: AppDatabase,
+  actor: AuthUserDto,
+): Promise<AccountingSummaryDto> {
+  const rows = await listCustomerFinancials(db, toCustomerAccessScope(actor));
+  const items = rows
+    .map(toAccountingClientDto)
+    .sort(
+      (a, b) =>
+        b.revenue - a.revenue ||
+        (a.businessName ?? a.customerName).localeCompare(
+          b.businessName ?? b.customerName,
+        ),
+    );
+
+  return {
+    items,
+    totals: {
+      clients: items.length,
+      revenue: items.reduce((sum, item) => sum + item.revenue, 0),
+      expense: items.reduce((sum, item) => sum + item.expense, 0),
+      profit: items.reduce((sum, item) => sum + item.profit, 0),
+    },
+    generatedAt: nowIso(),
   };
 }
 
@@ -324,6 +429,7 @@ export async function addCustomerServiceForActor(
     serviceName: input.serviceName,
     serviceCategory: input.serviceCategory,
     totalCost: input.totalCost,
+    expense: input.expense,
     profit: input.profit,
     serviceDeliveredOn: input.serviceDeliveredOn,
     renewalOn: input.renewalOn,
@@ -429,6 +535,7 @@ export async function createCustomerForActor(
       serviceName: input.serviceName ?? null,
       serviceCategory: input.serviceCategory ?? null,
       totalCost: input.totalCost ?? null,
+      expense: input.expense ?? null,
       profit: input.profit ?? null,
       serviceDeliveredOn: input.serviceDeliveredOn ?? null,
       renewalOn: input.renewalOn ?? null,
@@ -453,6 +560,39 @@ export async function createCustomerForActor(
 
   if (!created) {
     throw new Error("Could not allocate a unique customer number.");
+  }
+
+  // New customers carry their first service on the customer row. Mirror it into
+  // customer_services so renewal reminders and accounting see the same record
+  // as existing customers migrated to the service history table.
+  const hasServiceDetails = Boolean(
+    input.serviceName ||
+      input.serviceCategory ||
+      input.totalCost !== undefined ||
+      input.expense !== undefined ||
+      input.profit !== undefined ||
+      input.serviceDeliveredOn ||
+      input.renewalOn,
+  );
+  if (hasServiceDetails) {
+    await insertCustomerService(db, {
+      id: newId(),
+      customerId: created.id,
+      serviceName: input.serviceName ?? "General service",
+      serviceCategory: input.serviceCategory ?? null,
+      totalCost: input.totalCost ?? null,
+      expense: input.expense ?? null,
+      profit: input.profit ?? null,
+      serviceDeliveredOn: input.serviceDeliveredOn ?? null,
+      renewalOn: input.renewalOn ?? null,
+      renewalReminderFor: null,
+      renewalReminderSentAt: null,
+      renewalReminderAttemptedAt: null,
+      renewalReminderError: null,
+      createdBy: actor.id,
+      createdAt: now,
+      updatedAt: now,
+    });
   }
 
   const primaryContact = await insertCustomerContact(db, {
@@ -619,6 +759,7 @@ export async function updateCustomerForActor(
     "serviceName",
     "serviceCategory",
     "totalCost",
+    "expense",
     "profit",
     "serviceDeliveredOn",
     "renewalOn",
@@ -739,6 +880,7 @@ export async function updateCustomerForActor(
   if (!updated) {
     throw notFound("Customer not found.");
   }
+  await syncPrimaryCustomerService(db, existing.customer, updates, now);
 
   if (
     changedFields.some(
@@ -1602,6 +1744,7 @@ export async function convertLeadToCustomerForActor(
     serviceName: requested?.serviceName,
     serviceCategory: requested?.serviceCategory,
     totalCost: requested?.totalCost,
+    expense: requested?.expense,
     profit: requested?.profit,
     serviceDeliveredOn: requested?.serviceDeliveredOn,
     renewalOn: requested?.renewalOn,

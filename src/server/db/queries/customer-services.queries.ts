@@ -42,6 +42,15 @@ export interface RenewalWithCustomer {
   } | null;
 }
 
+/** Aggregated financials for one customer, used by the accounting report. */
+export interface CustomerFinancialRow {
+  customer: CustomerRow;
+  serviceCount: number;
+  revenue: number;
+  expense: number;
+  profit: number;
+}
+
 export interface RenewalListFilters {
   filter: RenewalFilter;
   todayKey: string;
@@ -121,6 +130,53 @@ export async function deleteCustomerServiceById(
     )
     .run();
   return Number(result.meta.changes ?? 0) > 0;
+}
+
+/**
+ * Revenue, expense and profit per customer. Archived customers are excluded.
+ * When a customer has no service rows, the legacy columns on `customers` are
+ * used instead so older records and directly-created customers are included.
+ */
+export async function listCustomerFinancials(
+  db: AppDatabase,
+  access: CustomerAccessScope,
+): Promise<CustomerFinancialRow[]> {
+  const rows = await db
+    .select({
+      customer: customers,
+      serviceCount: sql<number>`count(${customerServices.id})`,
+      revenue: sql<number>`coalesce(sum(coalesce(${customerServices.totalCost}, 0)), 0)`,
+      expense: sql<number>`coalesce(sum(coalesce(${customerServices.expense}, 0)), 0)`,
+      profit: sql<number>`coalesce(sum(coalesce(${customerServices.profit}, ${customerServices.totalCost} - coalesce(${customerServices.expense}, 0), 0)), 0)`,
+    })
+    .from(customers)
+    .leftJoin(customerServices, eq(customerServices.customerId, customers.id))
+    .where(and(ne(customers.status, "archived"), ...customerScopeConditions(access)))
+    .groupBy(customers.id)
+    .all();
+
+  return rows.map((row) => {
+    const serviceCount = Number(row.serviceCount ?? 0);
+    if (serviceCount > 0) {
+      return {
+        customer: row.customer,
+        serviceCount,
+        revenue: Number(row.revenue ?? 0),
+        expense: Number(row.expense ?? 0),
+        profit: Number(row.profit ?? 0),
+      };
+    }
+
+    const revenue = row.customer.totalCost ?? 0;
+    const expense = row.customer.expense ?? 0;
+    return {
+      customer: row.customer,
+      serviceCount: 0,
+      revenue,
+      expense,
+      profit: row.customer.profit ?? revenue - expense,
+    };
+  });
 }
 
 function renewalConditions(

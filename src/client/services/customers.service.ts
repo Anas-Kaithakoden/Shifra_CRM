@@ -8,6 +8,7 @@ import type {
   ManualCustomerActivityType,
 } from "../../shared/constants/customers";
 import type {
+  AccountingSummaryDto,
   ConvertLeadInput,
   ConvertLeadResultDto,
   CustomerActivityDto,
@@ -53,6 +54,7 @@ export interface CustomerCreateInput {
   serviceName?: string;
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
+  expense?: number;
   profit?: number;
   serviceDeliveredOn?: string;
   renewalOn?: string;
@@ -78,6 +80,7 @@ export interface CustomerUpdateInput {
   serviceName?: string | null;
   serviceCategory?: CustomerServiceCategory | null;
   totalCost?: number | null;
+  expense?: number | null;
   profit?: number | null;
   serviceDeliveredOn?: string | null;
   renewalOn?: string | null;
@@ -278,6 +281,10 @@ export const customersService = {
       `/customers/${id}/services`,
       { method: "POST", body: input },
     ).then((result) => result.service);
+  },
+
+  accounting(): Promise<AccountingSummaryDto> {
+    return apiRequest<AccountingSummaryDto>("/customers/accounting");
   },
 
   listRenewals(params: {

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getCrmDayBounds } from "../src/server/lib/time";
 import type { Paginated } from "../src/shared/types/api";
 import type {
+  AccountingSummaryDto,
   ConvertLeadResultDto,
   CustomerActivityDto,
   CustomerDashboardStatsDto,
@@ -283,6 +284,82 @@ describe("customer CRUD and lifecycle", () => {
       body: { renewalOn: "10-02-2027" },
     });
     await expectError(invalidDate, 400, "validation_error");
+  });
+
+  it("reports per-client revenue, expense and profit and derives missing profit", async () => {
+    const owner = await createUser({ role: "owner" });
+    const auth = await login(owner.email);
+
+    const first = await createCustomer(auth, {
+      name: "Accounting One",
+      serviceName: "Website build",
+      totalCost: 100000,
+      expense: 35000,
+    });
+    const second = await createCustomer(auth, {
+      name: "Accounting Two",
+      serviceName: "SEO retainer",
+      totalCost: 50000,
+      expense: 12000,
+      profit: 30000,
+    });
+    const empty = await createCustomer(auth, { name: "No financials" });
+
+    // A second service on the first client is included in the client's totals.
+    const addService = await apiRequest(
+      `/api/customers/${first.id}/services`,
+      {
+        method: "POST",
+        auth,
+        body: {
+          serviceName: "Hosting",
+          totalCost: 20000,
+          expense: 5000,
+        },
+      },
+    );
+    expect(addService.status).toBe(201);
+    const added = await parseData<{ service: { profit: number } }>(addService);
+    expect(added.service.profit).toBe(15000);
+
+    const detail = await getCustomer(auth, first.id);
+    expect(detail.financials).toMatchObject({
+      revenue: 120000,
+      expense: 40000,
+      profit: 80000,
+      serviceCount: 2,
+    });
+
+    const response = await apiRequest("/api/customers/accounting", { auth });
+    expect(response.status).toBe(200);
+    const report = await parseData<AccountingSummaryDto>(response);
+    const byId = new Map(report.items.map((item) => [item.customerId, item]));
+
+    expect(byId.get(first.id)).toMatchObject({
+      revenue: 120000,
+      expense: 40000,
+      profit: 80000,
+      serviceCount: 2,
+    });
+    expect(byId.get(second.id)).toMatchObject({
+      revenue: 50000,
+      expense: 12000,
+      profit: 30000,
+    });
+    expect(byId.get(empty.id)).toMatchObject({
+      revenue: 0,
+      expense: 0,
+      profit: 0,
+    });
+    expect(report.totals).toMatchObject({
+      clients: 3,
+      revenue: 170000,
+      expense: 52000,
+      profit: 110000,
+    });
+    expect(report.items[0]?.revenue).toBeGreaterThanOrEqual(
+      report.items[1]?.revenue ?? 0,
+    );
   });
 
   it("permanently deletes a customer, unlinks leads and keeps an audit record", async () => {

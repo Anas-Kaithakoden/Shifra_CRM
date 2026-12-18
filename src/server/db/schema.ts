@@ -198,6 +198,8 @@ export const customers = sqliteTable(
     source: text("source"),
     /** Total amount charged for the service, in INR. */
     totalCost: real("total_cost"),
+    /** Direct expenses for delivering the service, in INR. */
+    expense: real("expense"),
     /** Profit earned on the service, in INR. May be negative for a loss. */
     profit: real("profit"),
     /** Date the service was delivered, stored as YYYY-MM-DD. */
@@ -269,6 +271,10 @@ export const customers = sqliteTable(
       sql`${table.totalCost} is null or ${table.totalCost} >= 0`,
     ),
     check(
+      "customers_expense_check",
+      sql`${table.expense} is null or ${table.expense} >= 0`,
+    ),
+    check(
       "customers_service_delivered_on_check",
       sql`${table.serviceDeliveredOn} is null or date(${table.serviceDeliveredOn}) = ${table.serviceDeliveredOn}`,
     ),
@@ -312,6 +318,8 @@ export const customerServices = sqliteTable(
     }),
     /** Total amount charged for this service, in INR. */
     totalCost: real("total_cost"),
+    /** Direct expenses for delivering this service, in INR. */
+    expense: real("expense"),
     /** Profit earned on this service, in INR. May be negative for a loss. */
     profit: real("profit"),
     /** Date the service was delivered, stored as YYYY-MM-DD. */
@@ -352,6 +360,10 @@ export const customerServices = sqliteTable(
     check(
       "customer_services_total_cost_check",
       sql`${table.totalCost} is null or ${table.totalCost} >= 0`,
+    ),
+    check(
+      "customer_services_expense_check",
+      sql`${table.expense} is null or ${table.expense} >= 0`,
     ),
     check(
       "customer_services_service_delivered_on_check",

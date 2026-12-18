@@ -32,6 +32,7 @@ import {
   checkDuplicateCustomersForActor,
   createCustomerForActor,
   deleteCustomerPermanentlyForActor,
+  getCustomerAccountingForActor,
   getCustomerForActor,
   linkLeadToCustomerForActor,
   listCustomerActivitiesForActor,
@@ -67,6 +68,17 @@ customersRoutes.get(
       counts: result.counts,
       pagination: buildPagination(query.page, query.pageSize, result.total),
     });
+  },
+);
+
+customersRoutes.get(
+  "/accounting",
+  requireAuth,
+  requirePermission(PERMISSIONS.CUSTOMERS_READ),
+  async (c) => {
+    const db = createDb(c.env.DB);
+    const summary = await getCustomerAccountingForActor(db, c.get("user"));
+    return ok(c, summary);
   },
 );
 

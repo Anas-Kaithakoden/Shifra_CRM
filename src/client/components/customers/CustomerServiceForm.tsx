@@ -25,6 +25,7 @@ export function CustomerServiceForm({
   const [serviceCategory, setServiceCategory] =
     useState<CustomerServiceCategory | "">("");
   const [totalCost, setTotalCost] = useState("");
+  const [expense, setExpense] = useState("");
   const [profit, setProfit] = useState("");
   const [serviceDeliveredOn, setServiceDeliveredOn] = useState("");
   const [renewalOn, setRenewalOn] = useState("");
@@ -37,11 +38,29 @@ export function CustomerServiceForm({
     setServiceName("");
     setServiceCategory("");
     setTotalCost("");
+    setExpense("");
     setProfit("");
     setServiceDeliveredOn("");
     setRenewalOn("");
     setFormError(null);
   }, [open]);
+
+  const updateFinancial = (field: "revenue" | "expense", value: string) => {
+    if (field === "revenue") {
+      setTotalCost(value);
+    } else {
+      setExpense(value);
+    }
+    const revenue = Number(field === "revenue" ? value : totalCost);
+    const cost = Number(field === "expense" ? value : expense);
+    const revenueValue = Number.isFinite(revenue) && value !== "" ? revenue : 0;
+    const expenseValue = Number.isFinite(cost) && value !== "" ? cost : 0;
+    if (field === "revenue" || field === "expense") {
+      if (totalCost !== "" || expense !== "" || value !== "") {
+        setProfit(String(revenueValue - expenseValue));
+      }
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -49,6 +68,7 @@ export function CustomerServiceForm({
         serviceName: serviceName.trim(),
         serviceCategory: serviceCategory || undefined,
         totalCost: totalCost ? Number(totalCost) : undefined,
+        expense: expense ? Number(expense) : undefined,
         profit: profit ? Number(profit) : undefined,
         serviceDeliveredOn: serviceDeliveredOn || undefined,
         renewalOn: renewalOn || undefined,
@@ -149,14 +169,26 @@ export function CustomerServiceForm({
         </Select>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
-            label="Total cost (₹)"
+            label="Revenue (₹)"
             type="number"
             min="0"
             step="0.01"
             inputMode="decimal"
             value={totalCost}
-            onChange={(event) => setTotalCost(event.target.value)}
+            onChange={(event) => updateFinancial("revenue", event.target.value)}
             placeholder="0.00"
+            hint="Amount charged to the client."
+          />
+          <Input
+            label="Expense (₹)"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={expense}
+            onChange={(event) => updateFinancial("expense", event.target.value)}
+            placeholder="0.00"
+            hint="Direct cost of delivering this service."
           />
           <Input
             label="Profit (₹)"
@@ -166,6 +198,7 @@ export function CustomerServiceForm({
             value={profit}
             onChange={(event) => setProfit(event.target.value)}
             placeholder="0.00"
+            hint="Defaults to revenue minus expense; edit to override."
           />
           <Input
             label="Service delivered on"

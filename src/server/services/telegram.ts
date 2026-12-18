@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   eq,
   gte,
   inArray,
@@ -495,6 +496,21 @@ export function formatRenewalReminderMessage(
  * `renewal_reminder_for` so the sweep is idempotent; changing the renewal date
  * automatically re-arms the reminder.
  */
+async function isPrimaryCustomerService(
+  db: AppDatabase,
+  customerId: string,
+  serviceId: string,
+): Promise<boolean> {
+  const first = await db
+    .select({ id: customerServices.id })
+    .from(customerServices)
+    .where(eq(customerServices.customerId, customerId))
+    .orderBy(asc(customerServices.createdAt), asc(customerServices.id))
+    .limit(1)
+    .get();
+  return first?.id === serviceId;
+}
+
 export async function processCustomerRenewalReminders(
   db: AppDatabase,
   env: Env,
@@ -559,27 +575,32 @@ export async function processCustomerRenewalReminders(
     );
     const result = await sendTelegramMessage(env, message);
 
-    if (result.ok) {
-      await db
-        .update(customerServices)
-        .set({
+    const reminderState = result.ok
+      ? {
           renewalReminderFor: service.renewalOn,
           renewalReminderSentAt: now,
           renewalReminderAttemptedAt: now,
           renewalReminderError: null,
-          updatedAt: now,
-        })
-        .where(eq(customerServices.id, service.id));
-      sent += 1;
-    } else {
-      await db
-        .update(customerServices)
-        .set({
+        }
+      : {
           renewalReminderAttemptedAt: now,
           renewalReminderError: result.error ?? "Failed to send message",
-          updatedAt: now,
-        })
-        .where(eq(customerServices.id, service.id));
+        };
+
+    await db
+      .update(customerServices)
+      .set({ ...reminderState, updatedAt: now })
+      .where(eq(customerServices.id, service.id));
+
+    // Legacy columns mirror the first service so older views and integrations
+    // keep working after the move to multiple services per customer.
+    if (await isPrimaryCustomerService(db, customer.id, service.id)) {
+      await db.update(customers).set(reminderState).where(eq(customers.id, customer.id));
+    }
+
+    if (result.ok) {
+      sent += 1;
+    } else {
       failed += 1;
     }
   }
