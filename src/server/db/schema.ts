@@ -856,3 +856,12 @@ export type CustomerActivityRow = typeof customerActivities.$inferSelect;
 export type NewCustomerActivityRow = typeof customerActivities.$inferInsert;
 export type CustomerNumberSequenceRow =
   typeof customerNumberSequence.$inferSelect;
+
+export const otherExpenses = sqliteTable("other_expenses", {
+  id: text("id").primaryKey(),
+  description: text("description").notNull(),
+  spentOn: text("spent_on").notNull(),
+  amountPaise: integer("amount_paise").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull(),
+}, (table) => [check("positive_expense", sql`${table.amountPaise} > 0`)]);

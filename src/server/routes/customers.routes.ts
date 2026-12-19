@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { desc, eq } from "drizzle-orm";
+import { otherExpenses } from "../db/schema";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/types/permissions";
 import type { AppEnv } from "../config";
@@ -59,6 +61,42 @@ const accountingEntryParamsSchema = z.object({
 });
 
 export const customersRoutes = new Hono<AppEnv>();
+
+const expensesPath = "/accounting/expenses";
+const manageExpenses = requirePermission(PERMISSIONS.MANAGE_EXPENSES);
+
+customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
+  const db = createDb(c.env.DB);
+  const [summary, expenses] = await Promise.all([
+    getCustomerAccountingForActor(db, c.get("user")),
+    db.select({
+      id: otherExpenses.id,
+      description: otherExpenses.description,
+      spentOn: otherExpenses.spentOn,
+      amountPaise: otherExpenses.amountPaise,
+    }).from(otherExpenses).orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
+  ]);
+  return ok(c, { clientProfit: summary.totals.profit, expenses });
+});
+
+customersRoutes.post(expensesPath, requireAuth, requireCsrf, manageExpenses, async (c) => {
+  const input = await parseJson(c, z.object({
+    description: z.string().trim().min(1).max(160),
+    spentOn: z.iso.date(),
+    amountPaise: z.int().positive().max(99999999999),
+  }));
+  const id = crypto.randomUUID();
+  await createDb(c.env.DB).insert(otherExpenses).values({
+    ...input, id, createdBy: c.get("user").id, createdAt: new Date().toISOString(),
+  });
+  return ok(c, { id }, 201);
+});
+
+customersRoutes.delete(expensesPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  await createDb(c.env.DB).delete(otherExpenses).where(eq(otherExpenses.id, id));
+  return ok(c, { id });
+});
 
 customersRoutes.get(
   "/renewals",

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import { hasPermission } from "../lib/permissions";
+import { PERMISSIONS } from "../../shared/types/permissions";
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
@@ -98,6 +101,7 @@ function AccountingRow({
 }
 
 export function AccountingPage() {
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [entryTarget, setEntryTarget] = useState<{
     customerId: string;
@@ -129,6 +133,10 @@ export function AccountingPage() {
     <div className="space-y-5">
       <PageHeader
         title="Accounting"
+        actions={hasPermission(user, PERMISSIONS.MANAGE_EXPENSES) && (
+          <Link className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            to="/customers/accounting/expenses">Other expenses &amp; net profit</Link>
+        )}
         description="Revenue, expense and net profit for every active client, from services and manual entries."
       />
 
