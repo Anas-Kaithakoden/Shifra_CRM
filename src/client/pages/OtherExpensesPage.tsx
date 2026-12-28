@@ -22,8 +22,7 @@ export function OtherExpensesPage() {
     staleTime: 0,
     queryFn: () =>
       apiRequest<{
-        clientReceived: number;
-        clientExpense: number;
+        clientProfit: number;
         expenses: Expense[];
       }>(path),
   });
@@ -37,24 +36,22 @@ export function OtherExpensesPage() {
 
   const data = query.data;
   const total = data?.expenses.reduce((sum, item) => sum + item.amountPaise, 0) ?? 0;
-  const clientExpensePaise = Math.round((data?.clientExpense ?? 0) * 100);
-  const receivedPaise = Math.round((data?.clientReceived ?? 0) * 100);
-  const net = receivedPaise - clientExpensePaise - total;
+  const net = Math.round((data?.clientProfit ?? 0) * 100) - total;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Other expenses" description="All-time received money and profit after client costs and other business expenses."
+      <PageHeader title="Other expenses" description="All-time profit after other business expenses. Profit is contract revenue minus client costs."
         actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/customers/accounting">Back to accounting</Link>} />
       {query.isError ? (
         <ErrorState title="Could not load expenses" message="Refresh to see the latest totals." onRetry={() => void query.refetch()} />
       ) : !data ? <p>Loading expenses…</p> : (
         <>
           <div className="grid gap-3 md:grid-cols-3">
-            <StatCard label="Received money" value={money(data.clientReceived)} icon={<TrendingUp size={16} />} hint="Revenue actually received from clients" />
+            <StatCard label="Client profit" value={money(data.clientProfit)} icon={<TrendingUp size={16} />} hint="Contract revenue minus client expenses" />
             <StatCard label="Other expenses" value={money(total / 100)} icon={<Wallet size={16} />} hint="Non-client costs" />
             <StatCard label={net < 0 ? "Net loss" : "Net profit"} value={money(net / 100)} icon={<IndianRupee size={16} />}
-              hint="Received money minus client costs and other expenses" className={net < 0 ? "border-rose-300" : "border-emerald-300"} />
+              hint="Client profit minus other expenses" className={net < 0 ? "border-rose-300" : "border-emerald-300"} />
           </div>
           <Card>
             <CardHeader title="Add an expense" />

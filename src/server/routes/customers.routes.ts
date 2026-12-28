@@ -77,8 +77,7 @@ customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
     }).from(otherExpenses).orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
   ]);
   return ok(c, {
-    clientReceived: summary.totals.received,
-    clientExpense: summary.totals.expense,
+    clientProfit: summary.totals.profit,
     expenses,
   });
 });
