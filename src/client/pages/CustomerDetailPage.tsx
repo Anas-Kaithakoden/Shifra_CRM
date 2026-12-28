@@ -31,6 +31,7 @@ import {
 import {
   CUSTOMER_SERVICE_CATEGORY_LABELS,
   CUSTOMER_STATUS_LABELS,
+  CUSTOMER_TAG_LABELS,
   CUSTOMER_TYPE_LABELS,
   type ManualCustomerActivityType,
 } from "../../shared/constants/customers";
@@ -431,6 +432,11 @@ export function CustomerDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <CustomerStatusBadge status={customer.status} />
         <CustomerTypeBadge type={customer.type} />
+        {customer.tags.map((tag) => (
+          <Badge key={tag} variant="brand">
+            {CUSTOMER_TAG_LABELS[tag]}
+          </Badge>
+        ))}
         {customer.assignedToName ? (
           <span className="inline-flex items-center gap-1 text-xs text-slate-500">
             <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
@@ -659,9 +665,21 @@ export function CustomerDetailPage() {
                   </InfoRow>
                   <InfoRow
                     icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
-                    label="Revenue"
+                    label="Contract revenue"
                   >
                     {formatCurrencyInr(customer.financials.revenue)}
+                  </InfoRow>
+                  <InfoRow
+                    icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
+                    label="Received"
+                  >
+                    {formatCurrencyInr(customer.financials.received)}
+                  </InfoRow>
+                  <InfoRow
+                    icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
+                    label="Outstanding"
+                  >
+                    {formatCurrencyInr(customer.financials.outstanding)}
                   </InfoRow>
                   <InfoRow
                     icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
@@ -808,11 +826,21 @@ export function CustomerDetailPage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   {
-                    label: "Total revenue",
+                    label: "Contract revenue",
                     value: customer.financials.revenue,
                     icon: (
                       <IndianRupee className="h-4 w-4" aria-hidden="true" />
                     ),
+                  },
+                  {
+                    label: "Received",
+                    value: customer.financials.received,
+                    icon: <IndianRupee className="h-4 w-4" aria-hidden="true" />,
+                  },
+                  {
+                    label: "Outstanding",
+                    value: customer.financials.outstanding,
+                    icon: <IndianRupee className="h-4 w-4" aria-hidden="true" />,
                   },
                   {
                     label: "Total expense",

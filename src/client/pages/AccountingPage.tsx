@@ -70,6 +70,12 @@ function AccountingRow({
       <td className="px-4 py-3 text-right font-medium text-slate-800">
         {formatCurrencyInr(client.revenue)}
       </td>
+      <td className="px-4 py-3 text-right font-medium text-emerald-700">
+        {formatCurrencyInr(client.received)}
+      </td>
+      <td className="px-4 py-3 text-right font-medium text-amber-700">
+        {formatCurrencyInr(client.outstanding)}
+      </td>
       <td className="px-4 py-3 text-right text-slate-600">
         {formatCurrencyInr(client.expense)}
       </td>
@@ -156,8 +162,8 @@ export function AccountingPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Total revenue"
-              value={formatCurrencyInr(data.totals.revenue)}
+              label="Contract revenue"
+              value={formatCurrencyInr(data.totals.contractedRevenue)}
               icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
               hint="Amount charged to clients"
             />
@@ -168,10 +174,16 @@ export function AccountingPage() {
               hint="Direct delivery costs"
             />
             <StatCard
-              label="Net profit"
-              value={formatCurrencyInr(data.totals.profit)}
+              label="Received"
+              value={formatCurrencyInr(data.totals.received)}
+              icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
+              hint="Cash recorded in accounting entries"
+            />
+            <StatCard
+              label="Outstanding"
+              value={formatCurrencyInr(data.totals.outstanding)}
               icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
-              hint="Revenue minus recorded expense"
+              hint="Contract revenue not yet received"
             />
             <StatCard
               label="Clients"
@@ -212,7 +224,9 @@ export function AccountingPage() {
                       <tr>
                         <th className="px-4 py-2.5">Client</th>
                         <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Revenue</th>
+                        <th className="px-4 py-2.5 text-right">Contract Revenue</th>
+                        <th className="px-4 py-2.5 text-right">Received</th>
+                        <th className="px-4 py-2.5 text-right">Outstanding</th>
                         <th className="px-4 py-2.5 text-right">Expense</th>
                         <th className="px-4 py-2.5 text-right">Profit</th>
                         <th className="px-4 py-2.5 text-right">Services</th>

@@ -58,6 +58,22 @@ export const CUSTOMER_ACCOUNTING_ENTRY_TYPE_LABELS: Record<
   expense: "Expense",
 };
 
+export const CUSTOMER_TAGS = [
+  "full_paid",
+  "work_done",
+  "adv_paid",
+  "part_paid",
+] as const;
+
+export type CustomerTag = (typeof CUSTOMER_TAGS)[number];
+
+export const CUSTOMER_TAG_LABELS: Record<CustomerTag, string> = {
+  full_paid: "Full Paid",
+  work_done: "Work Done",
+  adv_paid: "Advance Paid",
+  part_paid: "Part Paid",
+};
+
 export const CUSTOMER_ACTIVITY_TYPES = [
   "customer_created",
   "customer_updated",

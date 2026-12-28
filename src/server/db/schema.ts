@@ -196,6 +196,7 @@ export const customers = sqliteTable(
     country: text("country").default("India"),
     gstin: text("gstin"),
     notes: text("notes"),
+    tags: text("tags").notNull().default("[]"),
     source: text("source"),
     /** Total amount charged for the service, in INR. */
     totalCost: real("total_cost"),
@@ -290,6 +291,10 @@ export const customers = sqliteTable(
     check(
       "customers_name_length_check",
       sql`length(${table.name}) between 1 and 160`,
+    ),
+    check(
+      "customers_tags_json_check",
+      sql`json_valid(${table.tags}) and json_type(${table.tags}) = 'array'`,
     ),
     check(
       "customers_phone_length_check",

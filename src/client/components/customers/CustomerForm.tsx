@@ -5,9 +5,12 @@ import { AlertTriangle } from "lucide-react";
 import {
   CUSTOMER_SERVICE_CATEGORIES,
   CUSTOMER_SERVICE_CATEGORY_LABELS,
+  CUSTOMER_TAG_LABELS,
+  CUSTOMER_TAGS,
   CUSTOMER_TYPE_LABELS,
   CUSTOMER_TYPES,
   type CustomerServiceCategory,
+  type CustomerTag,
   type CustomerType,
 } from "../../../shared/constants/customers";
 import {
@@ -54,6 +57,7 @@ interface FormState {
   postalCode: string;
   country: string;
   notes: string;
+  tags: CustomerTag[];
   serviceName: string;
   serviceCategory: CustomerServiceCategory | "";
   totalCost: string;
@@ -79,6 +83,7 @@ function emptyState(customer?: CustomerDto): FormState {
     postalCode: customer?.postalCode ?? "",
     country: customer?.country ?? "",
     notes: customer?.notes ?? "",
+    tags: customer?.tags ?? [],
     serviceName: customer?.serviceName ?? "",
     serviceCategory: customer?.serviceCategory ?? "",
     totalCost:
@@ -212,6 +217,7 @@ export function CustomerForm({
     postalCode: form.postalCode.trim() || undefined,
     country: form.country.trim() || undefined,
     notes: form.notes.trim() || undefined,
+    tags: form.tags,
     serviceName: form.serviceName.trim() || undefined,
     serviceCategory: form.serviceCategory || undefined,
     totalCost: parseAmount(form.totalCost),
@@ -239,6 +245,7 @@ export function CustomerForm({
     postalCode: form.postalCode.trim() || null,
     country: form.country.trim() || null,
     notes: form.notes.trim() || null,
+    tags: form.tags,
     serviceName: form.serviceName.trim() || null,
     serviceCategory: form.serviceCategory || null,
     totalCost: parseAmount(form.totalCost) ?? null,
@@ -564,6 +571,38 @@ export function CustomerForm({
               <p className="mt-0.5 text-[11px] text-slate-500">
                 Calculated as revenue minus expense.
               </p>
+            </div>
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-sm font-medium text-slate-700">Customer tags</p>
+              <div className="flex flex-wrap gap-2">
+                {CUSTOMER_TAGS.map((tag) => {
+                  const checked = form.tags.includes(tag);
+                  return (
+                    <label
+                      key={tag}
+                      className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        checked
+                          ? "border-brand-300 bg-brand-50 text-brand-700"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mr-1.5 align-middle"
+                        checked={checked}
+                        onChange={() =>
+                          update({
+                            tags: checked
+                              ? form.tags.filter((item) => item !== tag)
+                              : [...form.tags, tag],
+                          })
+                        }
+                      />
+                      {CUSTOMER_TAG_LABELS[tag]}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
             <Input
               label="Service delivered on"

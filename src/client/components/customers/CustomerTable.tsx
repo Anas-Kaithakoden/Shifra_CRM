@@ -8,9 +8,13 @@ import {
   Phone,
 } from "lucide-react";
 import type { CustomerListItemDto } from "../../../shared/types/customers";
-import type { CustomerSortField } from "../../../shared/constants/customers";
+import {
+  CUSTOMER_TAG_LABELS,
+  type CustomerSortField,
+} from "../../../shared/constants/customers";
 import { formatCrmDate, formatCrmDateTime } from "../../lib/format";
 import { CustomerStatusBadge, CustomerTypeBadge } from "./badges";
+import { Badge } from "../ui";
 
 function SortButton({
   label,
@@ -114,6 +118,15 @@ export function CustomerTable({
                         {customer.customerNumber}
                         {customer.businessName ? ` · ${customer.name}` : ""}
                       </span>
+                      {customer.tags.length > 0 ? (
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          {customer.tags.map((tag) => (
+                            <Badge key={tag} variant="brand">
+                              {CUSTOMER_TAG_LABELS[tag]}
+                            </Badge>
+                          ))}
+                        </span>
+                      ) : null}
                     </Link>
                   </td>
                   <td className="px-4 py-3">

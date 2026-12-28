@@ -428,9 +428,12 @@ describe("customer CRUD and lifecycle", () => {
     expect(detail.accountingEntries).toHaveLength(2);
     expect(detail.accountingEntries[0]?.occurredOn).toBe("2026-01-07");
     expect(detail.financials).toMatchObject({
-      revenue: 15000,
+      revenue: 10000,
+      contractedRevenue: 10000,
+      received: 5000,
+      outstanding: 5000,
       expense: 3500,
-      profit: 11500,
+      profit: 6500,
       serviceCount: 1,
       entryCount: 2,
     });
@@ -440,16 +443,22 @@ describe("customer CRUD and lifecycle", () => {
     const report = await parseData<AccountingSummaryDto>(response);
     expect(report.items).toHaveLength(1);
     expect(report.items[0]).toMatchObject({
-      revenue: 15000,
+      revenue: 10000,
+      contractedRevenue: 10000,
+      received: 5000,
+      outstanding: 5000,
       expense: 3500,
-      profit: 11500,
+      profit: 6500,
       entryCount: 2,
     });
     expect(report.totals).toMatchObject({
       clients: 1,
-      revenue: 15000,
+      revenue: 10000,
+      contractedRevenue: 10000,
+      received: 5000,
+      outstanding: 5000,
       expense: 3500,
-      profit: 11500,
+      profit: 6500,
     });
 
     const invalidAmount = await apiRequest(

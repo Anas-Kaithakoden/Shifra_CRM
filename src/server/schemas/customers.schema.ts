@@ -5,6 +5,7 @@ import {
   CUSTOMER_SERVICE_CATEGORIES,
   CUSTOMER_SORT_FIELDS,
   CUSTOMER_STATUSES,
+  CUSTOMER_TAGS,
   CUSTOMER_TYPES,
   MANUAL_CUSTOMER_ACTIVITY_TYPES,
 } from "../../shared/constants/customers";
@@ -124,6 +125,7 @@ export const createCustomerSchema = z.object({
   country: optionalTrimmedText(120, "Country"),
   gstin: optionalTrimmedText(20, "GSTIN"),
   notes: optionalTrimmedText(5000, "Notes"),
+  tags: z.array(z.enum(CUSTOMER_TAGS)).max(10).optional(),
   source: optionalTrimmedText(120, "Source"),
   serviceName: optionalTrimmedText(160, "Service name"),
   serviceCategory: z.enum(CUSTOMER_SERVICE_CATEGORIES).optional(),
@@ -159,6 +161,7 @@ export const updateCustomerSchema = z
     country: nullableTrimmedText(120, "Country"),
     gstin: nullableTrimmedText(20, "GSTIN"),
     notes: notesSchema,
+    tags: z.array(z.enum(CUSTOMER_TAGS)).max(10).optional(),
     source: nullableTrimmedText(120, "Source"),
     serviceName: nullableTrimmedText(160, "Service name"),
     serviceCategory: z.enum(CUSTOMER_SERVICE_CATEGORIES).nullable().optional(),

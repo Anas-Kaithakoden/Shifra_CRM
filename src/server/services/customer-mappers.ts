@@ -15,6 +15,7 @@ import type {
   DuplicateCustomerDto,
   CustomerDuplicateMatch,
 } from "../../shared/types/customers";
+import type { CustomerTag } from "../../shared/constants/customers";
 import type {
   CustomerActivityWithUser,
   CustomerLeadWithUser,
@@ -110,12 +111,18 @@ export function summarizeCustomerFinancials(
       entry.entryType === "expense" ? sum + entry.amount : sum,
     0,
   );
-  const revenue = base.revenue + manualRevenue;
+  const contractedRevenue = base.revenue;
+  const received = manualRevenue;
+  const outstanding = Math.max(0, contractedRevenue - received);
+  const revenue = contractedRevenue;
   const expense = base.expense + manualExpense;
 
   return {
     ...base,
     revenue,
+    contractedRevenue,
+    received,
+    outstanding,
     expense,
     profit: revenue - expense,
     entryCount: entries.length,
@@ -129,7 +136,10 @@ export function toAccountingClientDto(
   const { customer } = row;
   const manualRevenue = manual?.revenue ?? 0;
   const manualExpense = manual?.expense ?? 0;
-  const revenue = row.revenue + manualRevenue;
+  const contractedRevenue = row.revenue;
+  const received = manualRevenue;
+  const outstanding = Math.max(0, contractedRevenue - received);
+  const revenue = contractedRevenue;
   const expense = row.expense + manualExpense;
   return {
     customerId: customer.id,
@@ -138,6 +148,9 @@ export function toAccountingClientDto(
     businessName: customer.businessName,
     status: customer.status,
     revenue,
+    contractedRevenue,
+    received,
+    outstanding,
     expense,
     profit: revenue - expense,
     serviceCount: row.serviceCount,
@@ -183,6 +196,19 @@ export function toCustomerDto(row: CustomerWithRelations): CustomerDto {
   const { customer } = row;
   const assigned = toUserSummary(row.assignedUser);
   const createdBy = toUserSummary(row.createdByUser);
+  let tags: CustomerTag[] = [];
+  try {
+    const parsed: unknown = JSON.parse(customer.tags);
+    if (Array.isArray(parsed)) {
+      tags = parsed.filter(
+        (tag): tag is CustomerTag =>
+          typeof tag === "string" &&
+          ["full_paid", "work_done", "adv_paid", "part_paid"].includes(tag),
+      );
+    }
+  } catch {
+    tags = [];
+  }
 
   return {
     id: customer.id,
@@ -203,6 +229,7 @@ export function toCustomerDto(row: CustomerWithRelations): CustomerDto {
     country: customer.country,
     gstin: customer.gstin,
     notes: customer.notes,
+    tags,
     source: customer.source,
     serviceName: customer.serviceName,
     serviceCategory: customer.serviceCategory,

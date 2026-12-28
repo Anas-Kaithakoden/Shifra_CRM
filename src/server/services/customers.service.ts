@@ -376,6 +376,9 @@ export async function getCustomerAccountingForActor(
     totals: {
       clients: items.length,
       revenue: items.reduce((sum, item) => sum + item.revenue, 0),
+      contractedRevenue: items.reduce((sum, item) => sum + item.contractedRevenue, 0),
+      received: items.reduce((sum, item) => sum + item.received, 0),
+      outstanding: items.reduce((sum, item) => sum + item.outstanding, 0),
       expense: items.reduce((sum, item) => sum + item.expense, 0),
       profit: items.reduce((sum, item) => sum + item.profit, 0),
     },
@@ -652,6 +655,7 @@ export async function createCustomerForActor(
       postalCode: input.postalCode ?? null,
       country: input.country ?? null,
       notes: input.notes ?? null,
+      tags: JSON.stringify(input.tags ?? []),
       serviceName: input.serviceName ?? null,
       serviceCategory: input.serviceCategory ?? null,
       totalCost: input.totalCost ?? null,
@@ -869,6 +873,15 @@ export async function updateCustomerForActor(
       (updates as Record<string, unknown>)[field] = value ?? null;
       previous[field] = existing.customer[field];
       changedFields.push(field);
+    }
+  }
+
+  if (input.tags !== undefined) {
+    const tagsJson = JSON.stringify(input.tags);
+    if (tagsJson !== existing.customer.tags) {
+      updates.tags = tagsJson;
+      previous.tags = existing.customer.tags;
+      changedFields.push("tags");
     }
   }
 

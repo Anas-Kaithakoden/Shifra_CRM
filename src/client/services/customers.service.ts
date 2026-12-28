@@ -5,6 +5,7 @@ import type {
   CustomerSortField,
   CustomerStatus,
   CustomerType,
+  CustomerTag,
   ManualCustomerActivityType,
 } from "../../shared/constants/customers";
 import type {
@@ -53,6 +54,7 @@ export interface CustomerCreateInput {
   postalCode?: string;
   country?: string;
   notes?: string;
+  tags?: CustomerTag[];
   serviceName?: string;
   serviceCategory?: CustomerServiceCategory;
   totalCost?: number;
@@ -78,6 +80,7 @@ export interface CustomerUpdateInput {
   postalCode?: string | null;
   country?: string | null;
   notes?: string | null;
+  tags?: CustomerTag[];
   serviceName?: string | null;
   serviceCategory?: CustomerServiceCategory | null;
   totalCost?: number | null;

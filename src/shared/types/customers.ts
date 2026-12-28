@@ -161,6 +161,7 @@ export interface CustomerDto {
   country: string | null;
   gstin: string | null;
   notes: string | null;
+  tags: import("../constants/customers").CustomerTag[];
   source: string | null;
   serviceName: string | null;
   serviceCategory: CustomerServiceCategory | null;
@@ -235,6 +236,12 @@ export interface CustomerSummaryCounts {
 /** Revenue, expense and profit totals for a single customer. */
 export interface CustomerFinancialSummaryDto {
   revenue: number;
+  /** Amount due under customer/service terms, not cash received. */
+  contractedRevenue: number;
+  /** Revenue entries actually received from the customer. */
+  received: number;
+  /** Contracted revenue still outstanding. */
+  outstanding: number;
   expense: number;
   profit: number;
   serviceCount: number;
@@ -263,6 +270,9 @@ export interface AccountingClientDto {
   businessName: string | null;
   status: CustomerStatus;
   revenue: number;
+  contractedRevenue: number;
+  received: number;
+  outstanding: number;
   expense: number;
   profit: number;
   serviceCount: number;
@@ -274,6 +284,9 @@ export interface AccountingSummaryDto {
   totals: {
     clients: number;
     revenue: number;
+    contractedRevenue: number;
+    received: number;
+    outstanding: number;
     expense: number;
     profit: number;
   };
