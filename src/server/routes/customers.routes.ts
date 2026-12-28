@@ -76,7 +76,11 @@ customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
       amountPaise: otherExpenses.amountPaise,
     }).from(otherExpenses).orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
   ]);
-  return ok(c, { clientProfit: summary.totals.profit, expenses });
+  return ok(c, {
+    clientReceived: summary.totals.received,
+    clientExpense: summary.totals.expense,
+    expenses,
+  });
 });
 
 customersRoutes.post(expensesPath, requireAuth, requireCsrf, manageExpenses, async (c) => {

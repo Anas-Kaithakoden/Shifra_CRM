@@ -20,7 +20,12 @@ export function OtherExpensesPage() {
   const query = useQuery({
     queryKey,
     staleTime: 0,
-    queryFn: () => apiRequest<{ clientProfit: number; expenses: Expense[] }>(path),
+    queryFn: () =>
+      apiRequest<{
+        clientReceived: number;
+        clientExpense: number;
+        expenses: Expense[];
+      }>(path),
   });
   const save = useMutation({
     mutationFn: (input: Omit<Expense, "id"> | string) =>
@@ -32,22 +37,24 @@ export function OtherExpensesPage() {
 
   const data = query.data;
   const total = data?.expenses.reduce((sum, item) => sum + item.amountPaise, 0) ?? 0;
-  const net = Math.round((data?.clientProfit ?? 0) * 100) - total;
+  const clientExpensePaise = Math.round((data?.clientExpense ?? 0) * 100);
+  const receivedPaise = Math.round((data?.clientReceived ?? 0) * 100);
+  const net = receivedPaise - clientExpensePaise - total;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Other expenses" description="All-time profit after business expenses. Client costs are already included in client profit."
+      <PageHeader title="Other expenses" description="All-time received money and profit after client costs and other business expenses."
         actions={<Link className="text-sm font-medium text-brand-700 hover:underline" to="/customers/accounting">Back to accounting</Link>} />
       {query.isError ? (
         <ErrorState title="Could not load expenses" message="Refresh to see the latest totals." onRetry={() => void query.refetch()} />
       ) : !data ? <p>Loading expenses…</p> : (
         <>
           <div className="grid gap-3 md:grid-cols-3">
-            <StatCard label="Client profit" value={money(data.clientProfit)} icon={<TrendingUp size={16} />} hint="From client accounting" />
+            <StatCard label="Received money" value={money(data.clientReceived)} icon={<TrendingUp size={16} />} hint="Revenue actually received from clients" />
             <StatCard label="Other expenses" value={money(total / 100)} icon={<Wallet size={16} />} hint="Non-client costs" />
             <StatCard label={net < 0 ? "Net loss" : "Net profit"} value={money(net / 100)} icon={<IndianRupee size={16} />}
-              hint="Client profit minus other expenses" className={net < 0 ? "border-rose-300" : "border-emerald-300"} />
+              hint="Received money minus client costs and other expenses" className={net < 0 ? "border-rose-300" : "border-emerald-300"} />
           </div>
           <Card>
             <CardHeader title="Add an expense" />
