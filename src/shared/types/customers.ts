@@ -269,6 +269,7 @@ export interface AccountingClientDto {
   customerName: string;
   businessName: string | null;
   status: CustomerStatus;
+  createdAt: string;
   revenue: number;
   contractedRevenue: number;
   received: number;

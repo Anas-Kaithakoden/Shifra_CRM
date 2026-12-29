@@ -369,8 +369,13 @@ describe("customer CRUD and lifecycle", () => {
       expense: 52000,
       profit: 118000,
     });
-    expect(report.items[0]?.revenue).toBeGreaterThanOrEqual(
-      report.items[1]?.revenue ?? 0,
+    expect(
+      report.items.map((item) => item.createdAt),
+    ).toEqual(
+      [...report.items]
+        .map((item) => item.createdAt)
+        .sort()
+        .reverse(),
     );
   });
 

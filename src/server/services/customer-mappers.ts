@@ -147,6 +147,7 @@ export function toAccountingClientDto(
     customerName: customer.name,
     businessName: customer.businessName,
     status: customer.status,
+    createdAt: customer.createdAt,
     revenue,
     contractedRevenue,
     received,

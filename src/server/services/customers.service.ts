@@ -363,13 +363,7 @@ export async function getCustomerAccountingForActor(
     .map((row) =>
       toAccountingClientDto(row, manualByCustomer.get(row.customer.id)),
     )
-    .sort(
-      (a, b) =>
-        b.revenue - a.revenue ||
-        (a.businessName ?? a.customerName).localeCompare(
-          b.businessName ?? b.customerName,
-        ),
-    );
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return {
     items,
