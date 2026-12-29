@@ -32,7 +32,7 @@ import {
   Skeleton,
   StatCard,
 } from "../components/ui";
-import { formatCurrencyInr } from "../lib/format";
+import { formatCrmDateTime, formatCurrencyInr } from "../lib/format";
 
 const STATUS_VARIANTS: Record<
   CustomerStatus,
@@ -68,6 +68,9 @@ function AccountingRow({
         <Badge variant={STATUS_VARIANTS[client.status]}>
           {CUSTOMER_STATUS_LABELS[client.status]}
         </Badge>
+      </td>
+      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+        {formatCrmDateTime(client.createdAt)}
       </td>
       <td className="px-4 py-3 text-right font-medium text-slate-800">
         {formatCurrencyInr(client.revenue)}
@@ -239,6 +242,7 @@ export function AccountingPage() {
                       <tr>
                         <th className="px-4 py-2.5">Client</th>
                         <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5">Created</th>
                         <th className="px-4 py-2.5 text-right">Contract Revenue</th>
                         <th className="px-4 py-2.5 text-right">Received</th>
                         <th className="px-4 py-2.5 text-right">Outstanding</th>
