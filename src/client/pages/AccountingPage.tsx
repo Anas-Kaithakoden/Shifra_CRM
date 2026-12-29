@@ -46,9 +46,11 @@ const STATUS_VARIANTS: Record<
 function AccountingRow({
   client,
   onAddEntry,
+  onRecordReceived,
 }: {
   client: AccountingClientDto;
   onAddEntry: (client: AccountingClientDto) => void;
+  onRecordReceived: (client: AccountingClientDto) => void;
 }) {
   return (
     <tr className="transition-colors hover:bg-slate-50/80">
@@ -92,15 +94,24 @@ function AccountingRow({
       <td className="px-4 py-3 text-right text-xs text-slate-400">
         {client.entryCount}
       </td>
-      <td className="px-4 py-3 text-right">
-        <Button
-          size="sm"
-          variant="outline"
-          leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-          onClick={() => onAddEntry(client)}
-        >
-          Add entry
-        </Button>
+      <td className="px-4 py-3">
+        <div className="flex justify-end gap-2">
+          <Button
+            size="sm"
+            leftIcon={<IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => onRecordReceived(client)}
+          >
+            Money received
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => onAddEntry(client)}
+          >
+            Add entry
+          </Button>
+        </div>
       </td>
     </tr>
   );
@@ -110,6 +121,10 @@ export function AccountingPage() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [entryTarget, setEntryTarget] = useState<{
+    customerId: string;
+    label: string;
+  } | null>(null);
+  const [receivedTarget, setReceivedTarget] = useState<{
     customerId: string;
     label: string;
   } | null>(null);
@@ -245,6 +260,12 @@ export function AccountingPage() {
                               label: target.businessName ?? target.customerName,
                             })
                           }
+                          onRecordReceived={(target) =>
+                            setReceivedTarget({
+                              customerId: target.customerId,
+                              label: target.businessName ?? target.customerName,
+                            })
+                          }
                         />
                       ))}
                     </tbody>
@@ -261,6 +282,13 @@ export function AccountingPage() {
         onClose={() => setEntryTarget(null)}
         customerId={entryTarget?.customerId ?? ""}
         customerLabel={entryTarget?.label}
+      />
+      <CustomerAccountingEntryForm
+        open={receivedTarget !== null}
+        onClose={() => setReceivedTarget(null)}
+        customerId={receivedTarget?.customerId ?? ""}
+        customerLabel={receivedTarget?.label}
+        mode="received"
       />
     </div>
   );

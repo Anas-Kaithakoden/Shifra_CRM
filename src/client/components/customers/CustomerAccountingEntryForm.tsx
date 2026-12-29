@@ -19,11 +19,13 @@ export function CustomerAccountingEntryForm({
   onClose,
   customerId,
   customerLabel,
+  mode = "all",
 }: {
   open: boolean;
   onClose: () => void;
   customerId: string;
   customerLabel?: string;
+  mode?: "all" | "received";
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -43,7 +45,7 @@ export function CustomerAccountingEntryForm({
     setOccurredOn(todayKey());
     setNote("");
     setFormError(null);
-  }, [open, customerId]);
+  }, [open, customerId, mode]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -98,8 +100,12 @@ export function CustomerAccountingEntryForm({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Add accounting entry"
-      description="Record revenue received or an expense paid on a specific date."
+      title={mode === "received" ? "Record money received" : "Add accounting entry"}
+      description={
+        mode === "received"
+          ? "Record an installment received from this client on a specific date."
+          : "Record revenue received or an expense paid on a specific date."
+      }
       footer={
         <>
           <Button
@@ -114,7 +120,7 @@ export function CustomerAccountingEntryForm({
             form="customer-accounting-entry-form"
             isLoading={mutation.isPending}
           >
-            Add entry
+            {mode === "received" ? "Record received" : "Add entry"}
           </Button>
         </>
       }
@@ -129,19 +135,21 @@ export function CustomerAccountingEntryForm({
             {formError}
           </p>
         ) : null}
-        <Select
-          label="Entry type"
-          value={entryType}
-          onChange={(event) =>
-            setEntryType(event.target.value as CustomerAccountingEntryType)
-          }
-        >
-          {CUSTOMER_ACCOUNTING_ENTRY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {CUSTOMER_ACCOUNTING_ENTRY_TYPE_LABELS[type]}
-            </option>
-          ))}
-        </Select>
+        {mode === "all" ? (
+          <Select
+            label="Entry type"
+            value={entryType}
+            onChange={(event) =>
+              setEntryType(event.target.value as CustomerAccountingEntryType)
+            }
+          >
+            {CUSTOMER_ACCOUNTING_ENTRY_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {CUSTOMER_ACCOUNTING_ENTRY_TYPE_LABELS[type]}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Amount (₹)"
@@ -163,11 +171,15 @@ export function CustomerAccountingEntryForm({
           />
         </div>
         <Textarea
-          label="Note"
+          label={mode === "received" ? "Installment / note" : "Note"}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           maxLength={500}
-          placeholder="e.g. Final payment received"
+          placeholder={
+            mode === "received"
+              ? "e.g. Installment 1, final payment"
+              : "e.g. Final payment received"
+          }
           hint="Optional. Visible on the customer's accounting history."
         />
       </form>
