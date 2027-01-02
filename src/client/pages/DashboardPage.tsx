@@ -40,7 +40,6 @@ import { dashboardService } from "../services/dashboard.service";
 import { tasksService } from "../services/tasks.service";
 import { hasPermission } from "../lib/permissions";
 import { apiRequest } from "../lib/api";
-import { customersService } from "../services/customers.service";
 import {
   firstName,
   formatCrmDate,
@@ -174,21 +173,18 @@ export function DashboardPage() {
     queryFn: () => dashboardService.taskStats(),
     enabled: canViewTasks,
   });
-  const canViewAccounting = hasPermission(user, PERMISSIONS.CUSTOMERS_READ);
   const canManageAccounting = hasPermission(user, PERMISSIONS.MANAGE_EXPENSES);
   const accountingQuery = useQuery({
-    queryKey: ["customers", "accounting"],
-    queryFn: () => customersService.accounting(),
-    enabled: canViewAccounting,
-  });
-  const expenseQuery = useQuery({
-    queryKey: ["customers", "accounting", "expenses"],
-    queryFn: () => apiRequest<{ expenses: Array<{ amountPaise: number }> }>("/customers/accounting/expenses"),
-    enabled: canManageAccounting,
-  });
-  const fundingQuery = useQuery({
-    queryKey: ["/customers/accounting/funding"],
-    queryFn: () => apiRequest<{ items: Array<{ amount: number }> }>("/customers/accounting/funding"),
+    queryKey: ["accounting", "transactions"],
+    queryFn: () => apiRequest<{
+      summary: {
+        expectedRevenue: number;
+        clientReceived: number;
+        outstanding: number;
+        totalExpense: number;
+        profit: number;
+      };
+    }>("/customers/accounting/transactions"),
     enabled: canManageAccounting,
   });
   const myTodayQuery = useQuery({
@@ -229,11 +225,6 @@ export function DashboardPage() {
   const canCreateLeads = hasPermission(user, PERMISSIONS.LEADS_CREATE);
   const canViewAudit = hasPermission(user, PERMISSIONS.AUDIT_READ);
   const canViewCustomers = hasPermission(user, PERMISSIONS.CUSTOMERS_READ);
-  const otherExpenseTotal = (expenseQuery.data?.expenses ?? []).reduce((sum, expense) => sum + expense.amountPaise, 0) / 100;
-  const employeeFundingTotal = (fundingQuery.data?.items ?? []).reduce((sum, funding) => sum + funding.amount, 0);
-  const cashBalance = accountingQuery.data
-    ? employeeFundingTotal + accountingQuery.data.totals.received - otherExpenseTotal - accountingQuery.data.totals.expense
-    : 0;
 
   const maxRoleCount = Math.max(
     1,
@@ -422,10 +413,10 @@ export function DashboardPage() {
             <p className="text-xs text-slate-500">Cash flow based on expected revenue, received payments, expenses, and permanent employee funding.</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Expected revenue" value={formatCurrencyInr(accountingQuery.data?.totals.contractedRevenue ?? 0)} icon={<TrendingUp className="h-4 w-4" />} hint="Agreed client revenue" />
-            <StatCard label="Received revenue" value={formatCurrencyInr(accountingQuery.data?.totals.received ?? 0)} icon={<IndianRupee className="h-4 w-4" />} hint="Actual client payments" />
-            <StatCard label="Outstanding" value={formatCurrencyInr(accountingQuery.data?.totals.outstanding ?? 0)} icon={<CalendarCheck2 className="h-4 w-4" />} hint="Expected minus received" />
-            <StatCard label="Cash balance" value={formatCurrencyInr(cashBalance)} icon={<Wallet className="h-4 w-4" />} hint="Funding + received - all expenses" />
+            <StatCard label="Expected revenue" value={formatCurrencyInr((accountingQuery.data?.summary.expectedRevenue ?? 0) / 100)} icon={<TrendingUp className="h-4 w-4" />} hint="Agreed client revenue" />
+            <StatCard label="Received revenue" value={formatCurrencyInr((accountingQuery.data?.summary.clientReceived ?? 0) / 100)} icon={<IndianRupee className="h-4 w-4" />} hint="Actual client payments" />
+            <StatCard label="Outstanding" value={formatCurrencyInr((accountingQuery.data?.summary.outstanding ?? 0) / 100)} icon={<CalendarCheck2 className="h-4 w-4" />} hint="Expected minus received" />
+            <StatCard label="Profit / loss" value={formatCurrencyInr((accountingQuery.data?.summary.profit ?? 0) / 100)} icon={<Wallet className="h-4 w-4" />} hint="Total actual revenue minus expense" />
           </div>
         </section>
       ) : null}

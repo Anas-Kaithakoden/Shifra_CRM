@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
-import { employeeFunding, otherExpenses, users } from "../db/schema";
+import { accountingTransactions, customers, users } from "../db/schema";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/types/permissions";
 import type { AppEnv } from "../config";
@@ -62,143 +62,135 @@ const accountingEntryParamsSchema = z.object({
 
 export const customersRoutes = new Hono<AppEnv>();
 
-const expensesPath = "/accounting/expenses";
-const fundingPath = "/accounting/funding";
+const transactionsPath = "/accounting/transactions";
 const manageExpenses = requirePermission(PERMISSIONS.MANAGE_EXPENSES);
 
-customersRoutes.get(fundingPath, requireAuth, manageExpenses, async (c) => {
+customersRoutes.get(transactionsPath, requireAuth, manageExpenses, async (c) => {
   const db = createDb(c.env.DB);
-  const [items, employees] = await Promise.all([
+  const [items, employees, customerRows, accounting] = await Promise.all([
     db.select({
-      id: employeeFunding.id,
-      employeeId: employeeFunding.employeeId,
+      id: accountingTransactions.id,
+      transactionType: accountingTransactions.transactionType,
+      scope: accountingTransactions.scope,
+      customerId: accountingTransactions.customerId,
+      customerName: customers.name,
+      amountPaise: accountingTransactions.amountPaise,
+      occurredOn: accountingTransactions.occurredOn,
+      note: accountingTransactions.note,
+      employeeId: accountingTransactions.employeeId,
       employeeName: users.fullName,
-      amount: employeeFunding.amount,
-      fundedOn: employeeFunding.fundedOn,
-      note: employeeFunding.note,
-    }).from(employeeFunding)
-      .innerJoin(users, eq(employeeFunding.employeeId, users.id))
-      .orderBy(desc(employeeFunding.fundedOn), desc(employeeFunding.createdAt)),
-    db.select({ id: users.id, name: users.fullName })
-      .from(users)
-      .where(eq(users.isActive, true))
-      .orderBy(users.fullName),
+    }).from(accountingTransactions)
+      .leftJoin(customers, eq(accountingTransactions.customerId, customers.id))
+      .leftJoin(users, eq(accountingTransactions.employeeId, users.id))
+      .orderBy(desc(accountingTransactions.occurredOn), desc(accountingTransactions.createdAt)),
+    db.select({ id: users.id, name: users.fullName }).from(users)
+      .where(eq(users.isActive, true)).orderBy(users.fullName),
+    db.select({ id: customers.id, name: customers.name, businessName: customers.businessName })
+      .from(customers).orderBy(customers.name),
+    getCustomerAccountingForActor(db, c.get("user")),
   ]);
-  return ok(c, { items, employees });
+  const expectedRevenue = Math.round(accounting.items.reduce((sum, item) => sum + item.contractedRevenue, 0) * 100);
+  const expectedExpense = Math.round(accounting.items.reduce((sum, item) => sum + item.expectedExpense, 0) * 100);
+  const clientReceived = items.filter((item) => item.scope === "client" && item.transactionType === "revenue")
+    .reduce((sum, item) => sum + item.amountPaise, 0);
+  const clientExpense = items.filter((item) => item.scope === "client" && item.transactionType === "expense")
+    .reduce((sum, item) => sum + item.amountPaise, 0);
+  const otherRevenue = items.filter((item) => item.scope === "other" && item.transactionType === "revenue")
+    .reduce((sum, item) => sum + item.amountPaise, 0);
+  const otherExpense = items.filter((item) => item.scope === "other" && item.transactionType === "expense")
+    .reduce((sum, item) => sum + item.amountPaise, 0);
+  const withdrawals = items.filter((item) => item.transactionType === "withdrawal")
+    .reduce((sum, item) => sum + item.amountPaise, 0);
+  return ok(c, {
+    items: items.map((item) => ({
+      ...item,
+      employeeName: item.employeeId === "ACC" ? "ACC" : item.employeeName,
+    })),
+    employees: [...employees, { id: "ACC", name: "ACC" }],
+    customers: customerRows,
+    summary: {
+      expectedRevenue,
+      expectedExpense,
+      clientReceived,
+      clientExpense,
+      outstanding: Math.max(0, expectedRevenue - clientReceived),
+      otherRevenue,
+      otherExpense,
+      withdrawals,
+      totalRevenue: clientReceived + otherRevenue,
+      totalExpense: clientExpense + otherExpense,
+      profit: (clientReceived + otherRevenue) - (clientExpense + otherExpense),
+    },
+  });
 });
 
-customersRoutes.post(fundingPath, requireAuth, requireCsrf, manageExpenses, async (c) => {
+customersRoutes.post(transactionsPath, requireAuth, requireCsrf, manageExpenses, async (c) => {
   const input = await parseJson(c, z.object({
-    employeeId: z.uuid("Invalid employee identifier."),
-    amount: z.number().positive().max(999999999.99),
-    fundedOn: z.iso.date(),
+    transactionType: z.enum(["revenue", "expense", "withdrawal"]),
+    scope: z.enum(["client", "other"]),
+    customerId: z.uuid().nullable().optional(),
+    amountPaise: z.int().positive().max(99999999999),
+    occurredOn: z.iso.date(),
     note: z.string().trim().max(500).optional(),
+    employeeId: z.string().trim().min(1).max(120),
   }));
+  if (input.scope === "client" && !input.customerId) {
+    return c.json({ error: { message: "Select a client." } }, 400);
+  }
+  if (input.scope === "other" && input.customerId) {
+    return c.json({ error: { message: "Other transactions cannot be linked to a client." } }, 400);
+  }
   const db = createDb(c.env.DB);
-  const employee = await db.query.users.findFirst({
-    columns: { id: true },
-    where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
-  });
-  if (!employee) {
-    return c.json({ error: { message: "Invalid employee." } }, 400);
+  if (input.employeeId !== "ACC") {
+    const employee = await db.query.users.findFirst({
+      columns: { id: true },
+      where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
+    });
+    if (!employee) return c.json({ error: { message: "Invalid employee." } }, 400);
   }
   const id = crypto.randomUUID();
-  await db.insert(employeeFunding).values({
+  await db.insert(accountingTransactions).values({
     ...input,
     id,
+    note: input.note ?? null,
+    customerId: input.customerId ?? null,
     createdBy: c.get("user").id,
     createdAt: new Date().toISOString(),
   });
   return ok(c, { id }, 201);
 });
 
-customersRoutes.delete(fundingPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
+customersRoutes.patch(transactionsPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
   const { id } = parseParams(c, idParamSchema);
-  await createDb(c.env.DB).delete(employeeFunding).where(eq(employeeFunding.id, id));
+  const input = await parseJson(c, z.object({
+    transactionType: z.enum(["revenue", "expense", "withdrawal"]).optional(),
+    scope: z.enum(["client", "other"]).optional(),
+    customerId: z.uuid().nullable().optional(),
+    amountPaise: z.int().positive().max(99999999999).optional(),
+    occurredOn: z.iso.date().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    employeeId: z.string().trim().min(1).max(120).optional(),
+  }));
+  const db = createDb(c.env.DB);
+  const existing = await db.query.accountingTransactions.findFirst({ where: (table, { eq }) => eq(table.id, id) });
+  if (!existing) return c.json({ error: { message: "Transaction not found." } }, 404);
+  const next = { ...existing, ...input };
+  if (next.scope === "client" && !next.customerId) return c.json({ error: { message: "Select a client." } }, 400);
+  if (next.scope === "other") next.customerId = null;
+  if (next.employeeId && next.employeeId !== "ACC") {
+    const employee = await db.query.users.findFirst({
+      columns: { id: true },
+      where: (table, { and, eq }) => and(eq(table.id, next.employeeId), eq(table.isActive, true)),
+    });
+    if (!employee) return c.json({ error: { message: "Invalid employee." } }, 400);
+  }
+  await db.update(accountingTransactions).set(input).where(eq(accountingTransactions.id, id));
   return ok(c, { id });
 });
 
-customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
-  const db = createDb(c.env.DB);
-  const [summary, expenses, employeeRows] = await Promise.all([
-    getCustomerAccountingForActor(db, c.get("user")),
-    db.select({
-      id: otherExpenses.id,
-      description: otherExpenses.description,
-      spentOn: otherExpenses.spentOn,
-      amountPaise: otherExpenses.amountPaise,
-      employeeId: otherExpenses.employeeId,
-      employeeName: users.fullName,
-    }).from(otherExpenses)
-      .leftJoin(users, eq(otherExpenses.employeeId, users.id))
-      .orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
-    db.select({ id: users.id, fullName: users.fullName })
-      .from(users)
-      .where(eq(users.isActive, true))
-      .orderBy(users.fullName),
-  ]);
-  const employees = [
-    ...employeeRows.map((employee) => ({ id: employee.id, name: employee.fullName })),
-    { id: "ACC", name: "ACC" },
-  ];
-  return ok(c, {
-    clientProfit: summary.totals.profit,
-    expenses: expenses.map((expense) => ({
-      ...expense,
-      employeeName: expense.employeeId === "ACC" ? "ACC" : expense.employeeName,
-    })),
-    employees,
-  });
-});
-
-customersRoutes.post(expensesPath, requireAuth, requireCsrf, manageExpenses, async (c) => {
-  const input = await parseJson(c, z.object({
-    description: z.string().trim().min(1).max(160),
-    spentOn: z.iso.date(),
-    amountPaise: z.int().positive().max(99999999999),
-    employeeId: z.string().trim().min(1).max(120),
-  }));
-  const db = createDb(c.env.DB);
-  if (input.employeeId !== "ACC") {
-    const employee = await db.query.users.findFirst({
-      columns: { id: true },
-      where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
-    });
-    if (!employee) {
-      return c.json({ error: { message: "Invalid employee." } }, 400);
-    }
-  }
-  const id = crypto.randomUUID();
-  await db.insert(otherExpenses).values({
-    ...input, id, createdBy: c.get("user").id, createdAt: new Date().toISOString(),
-  });
-  return ok(c, { id }, 201);
-});
-
-customersRoutes.patch(expensesPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
+customersRoutes.delete(transactionsPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
   const { id } = parseParams(c, idParamSchema);
-  const input = await parseJson(c, z.object({
-    employeeId: z.string().trim().min(1).max(120),
-  }));
-  const db = createDb(c.env.DB);
-  if (input.employeeId !== "ACC") {
-    const employee = await db.query.users.findFirst({
-      columns: { id: true },
-      where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
-    });
-    if (!employee) {
-      return c.json({ error: { message: "Invalid employee." } }, 400);
-    }
-  }
-  await db.update(otherExpenses)
-    .set({ employeeId: input.employeeId })
-    .where(eq(otherExpenses.id, id));
-  return ok(c, { id });
-});
-
-customersRoutes.delete(expensesPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
-  const { id } = parseParams(c, idParamSchema);
-  await createDb(c.env.DB).delete(otherExpenses).where(eq(otherExpenses.id, id));
+  await createDb(c.env.DB).delete(accountingTransactions).where(eq(accountingTransactions.id, id));
   return ok(c, { id });
 });
 

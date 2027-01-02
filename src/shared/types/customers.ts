@@ -238,6 +238,7 @@ export interface CustomerFinancialSummaryDto {
   revenue: number;
   /** Amount due under customer/service terms, not cash received. */
   contractedRevenue: number;
+  expectedExpense: number;
   /** Revenue entries actually received from the customer. */
   received: number;
   /** Contracted revenue still outstanding. */
@@ -272,6 +273,7 @@ export interface AccountingClientDto {
   createdAt: string;
   revenue: number;
   contractedRevenue: number;
+  expectedExpense: number;
   received: number;
   outstanding: number;
   expense: number;

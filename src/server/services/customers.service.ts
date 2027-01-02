@@ -73,7 +73,7 @@ import { findUserById } from "../db/queries/users.queries";
 import type {
   CustomerContactRow,
   CustomerRow,
-  NewCustomerAccountingEntryRow,
+  NewAccountingTransactionRow,
   NewCustomerContactRow,
   NewCustomerRow,
   NewCustomerServiceRow,
@@ -501,13 +501,15 @@ export async function addCustomerAccountingEntryForActor(
   }
 
   const now = nowIso();
-  const values: NewCustomerAccountingEntryRow = {
+  const values: NewAccountingTransactionRow = {
     id: newId(),
     customerId,
-    entryType: input.entryType,
-    amount: input.amount,
+    scope: "client",
+    transactionType: input.entryType,
+    amountPaise: Math.round(input.amount * 100),
     occurredOn: input.occurredOn,
     note: input.note ?? null,
+    employeeId: "ACC",
     createdBy: actor.id,
     createdAt: now,
     updatedAt: now,
@@ -520,8 +522,8 @@ export async function addCustomerAccountingEntryForActor(
     ipAddress,
     metadata: {
       entryId: entry.id,
-      entryType: entry.entryType,
-      amount: entry.amount,
+      entryType: entry.transactionType,
+      amount: entry.amountPaise / 100,
       occurredOn: entry.occurredOn,
     },
   });
@@ -558,8 +560,8 @@ export async function removeCustomerAccountingEntryForActor(
     ipAddress,
     metadata: {
       entryId: entry.id,
-      entryType: entry.entryType,
-      amount: entry.amount,
+      entryType: entry.transactionType,
+      amount: entry.amountPaise / 100,
       occurredOn: entry.occurredOn,
     },
   });

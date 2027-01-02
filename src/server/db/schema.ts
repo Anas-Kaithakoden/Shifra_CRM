@@ -855,6 +855,10 @@ export type CustomerAccountingEntryRow =
   typeof customerAccountingEntries.$inferSelect;
 export type NewCustomerAccountingEntryRow =
   typeof customerAccountingEntries.$inferInsert;
+export type AccountingTransactionRow =
+  typeof accountingTransactions.$inferSelect;
+export type NewAccountingTransactionRow =
+  typeof accountingTransactions.$inferInsert;
 export type CustomerContactRow = typeof customerContacts.$inferSelect;
 export type NewCustomerContactRow = typeof customerContacts.$inferInsert;
 export type CustomerActivityRow = typeof customerActivities.$inferSelect;
@@ -891,5 +895,44 @@ export const employeeFunding = sqliteTable(
     index("employee_funding_employee_id_idx").on(table.employeeId),
     index("employee_funding_funded_on_idx").on(table.fundedOn),
     check("employee_funding_amount_check", sql`${table.amount} > 0`),
+  ],
+);
+
+export const accountingTransactions = sqliteTable(
+  "accounting_transactions",
+  {
+    id: text("id").primaryKey(),
+    transactionType: text("transaction_type", {
+      enum: ["revenue", "expense", "withdrawal"],
+    }).notNull(),
+    scope: text("scope", { enum: ["client", "other"] }).notNull(),
+    customerId: text("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    amountPaise: integer("amount_paise").notNull(),
+    occurredOn: text("occurred_on").notNull(),
+    note: text("note"),
+    employeeId: text("employee_id").notNull().default("ACC"),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull().default(nowSql),
+  },
+  (table) => [
+    index("accounting_transactions_type_idx").on(table.transactionType),
+    index("accounting_transactions_scope_idx").on(table.scope),
+    index("accounting_transactions_customer_id_idx").on(table.customerId),
+    index("accounting_transactions_occurred_on_idx").on(table.occurredOn),
+    index("accounting_transactions_employee_id_idx").on(table.employeeId),
+    check(
+      "accounting_transactions_type_check",
+      sql`${table.transactionType} in ('revenue', 'expense', 'withdrawal')`,
+    ),
+    check(
+      "accounting_transactions_scope_check",
+      sql`${table.scope} in ('client', 'other')`,
+    ),
+    check("accounting_transactions_amount_check", sql`${table.amountPaise} > 0`),
   ],
 );

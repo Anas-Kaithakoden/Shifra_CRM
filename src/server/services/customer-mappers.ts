@@ -32,7 +32,7 @@ import type {
 import type {
   CustomerContactRow,
   CustomerActivityRow,
-  CustomerAccountingEntryRow,
+  AccountingTransactionRow,
   CustomerRow,
   CustomerServiceRow,
 } from "../db/schema";
@@ -74,7 +74,7 @@ export function deriveProfit(
 export function summarizeCustomerFinancials(
   customer: CustomerRow,
   services: CustomerServiceRow[],
-  entries: CustomerAccountingEntryRow[] = [],
+  entries: AccountingTransactionRow[] = [],
 ): CustomerFinancialSummaryDto {
   const hasServiceFinancials = services.some(
     (service) => service.totalCost !== null || service.expense !== null,
@@ -103,12 +103,12 @@ export function summarizeCustomerFinancials(
 
   const manualRevenue = entries.reduce(
     (sum, entry) =>
-      entry.entryType === "revenue" ? sum + entry.amount : sum,
+      entry.transactionType === "revenue" ? sum + entry.amountPaise / 100 : sum,
     0,
   );
   const manualExpense = entries.reduce(
     (sum, entry) =>
-      entry.entryType === "expense" ? sum + entry.amount : sum,
+      entry.transactionType === "expense" ? sum + entry.amountPaise / 100 : sum,
     0,
   );
   const contractedRevenue = base.revenue;
@@ -121,6 +121,7 @@ export function summarizeCustomerFinancials(
     ...base,
     revenue,
     contractedRevenue,
+    expectedExpense: base.expense,
     received,
     outstanding,
     expense,
@@ -150,6 +151,7 @@ export function toAccountingClientDto(
     createdAt: customer.createdAt,
     revenue,
     contractedRevenue,
+    expectedExpense: row.expense,
     received,
     outstanding,
     expense,
@@ -164,9 +166,9 @@ export function toCustomerAccountingEntryDto(
 ): CustomerAccountingEntryDto {
   return {
     id: row.entry.id,
-    customerId: row.entry.customerId,
-    entryType: row.entry.entryType,
-    amount: row.entry.amount,
+    customerId: row.entry.customerId!,
+    entryType: row.entry.transactionType === "withdrawal" ? "expense" : row.entry.transactionType,
+    amount: row.entry.amountPaise / 100,
     occurredOn: row.entry.occurredOn,
     note: row.entry.note,
     createdBy: row.entry.createdBy,
@@ -177,13 +179,13 @@ export function toCustomerAccountingEntryDto(
 }
 
 export function toAccountingEntryDtoFromRow(
-  entry: CustomerAccountingEntryRow,
+  entry: AccountingTransactionRow,
 ): CustomerAccountingEntryDto {
   return {
     id: entry.id,
-    customerId: entry.customerId,
-    entryType: entry.entryType,
-    amount: entry.amount,
+    customerId: entry.customerId!,
+    entryType: entry.transactionType === "withdrawal" ? "expense" : entry.transactionType,
+    amount: entry.amountPaise / 100,
     occurredOn: entry.occurredOn,
     note: entry.note,
     createdBy: entry.createdBy,

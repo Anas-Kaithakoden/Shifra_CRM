@@ -1,11 +1,11 @@
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import type { AppDatabase } from "../client";
 import {
-  customerAccountingEntries,
+  accountingTransactions,
   customers,
   users,
-  type CustomerAccountingEntryRow,
-  type NewCustomerAccountingEntryRow,
+  type AccountingTransactionRow,
+  type NewAccountingTransactionRow,
 } from "../schema";
 import {
   customerScopeConditions,
@@ -13,7 +13,7 @@ import {
 } from "./customers.queries";
 
 export interface CustomerAccountingEntryWithUser {
-  entry: CustomerAccountingEntryRow;
+  entry: AccountingTransactionRow;
   user: {
     id: string | null;
     fullName: string | null;
@@ -33,19 +33,19 @@ export async function listCustomerAccountingEntries(
 ): Promise<CustomerAccountingEntryWithUser[]> {
   return db
     .select({
-      entry: customerAccountingEntries,
+      entry: accountingTransactions,
       user: {
         id: users.id,
         fullName: users.fullName,
       },
     })
-    .from(customerAccountingEntries)
-    .leftJoin(users, eq(customerAccountingEntries.createdBy, users.id))
-    .where(eq(customerAccountingEntries.customerId, customerId))
+    .from(accountingTransactions)
+    .leftJoin(users, eq(accountingTransactions.createdBy, users.id))
+    .where(and(eq(accountingTransactions.customerId, customerId), eq(accountingTransactions.scope, "client")))
     .orderBy(
-      desc(customerAccountingEntries.occurredOn),
-      desc(customerAccountingEntries.createdAt),
-      desc(customerAccountingEntries.id),
+      desc(accountingTransactions.occurredOn),
+      desc(accountingTransactions.createdAt),
+      desc(accountingTransactions.id),
     )
     .all();
 }
@@ -54,14 +54,14 @@ export async function findCustomerAccountingEntryById(
   db: AppDatabase,
   customerId: string,
   entryId: string,
-): Promise<CustomerAccountingEntryRow | undefined> {
+): Promise<AccountingTransactionRow | undefined> {
   return db
     .select()
-    .from(customerAccountingEntries)
+    .from(accountingTransactions)
     .where(
       and(
-        eq(customerAccountingEntries.id, entryId),
-        eq(customerAccountingEntries.customerId, customerId),
+        eq(accountingTransactions.id, entryId),
+        eq(accountingTransactions.customerId, customerId),
       ),
     )
     .get();
@@ -69,9 +69,9 @@ export async function findCustomerAccountingEntryById(
 
 export async function insertCustomerAccountingEntry(
   db: AppDatabase,
-  values: NewCustomerAccountingEntryRow,
-): Promise<CustomerAccountingEntryRow> {
-  return db.insert(customerAccountingEntries).values(values).returning().get();
+  values: NewAccountingTransactionRow,
+): Promise<AccountingTransactionRow> {
+  return db.insert(accountingTransactions).values(values).returning().get();
 }
 
 export async function deleteCustomerAccountingEntryById(
@@ -80,11 +80,11 @@ export async function deleteCustomerAccountingEntryById(
   entryId: string,
 ): Promise<boolean> {
   const result = await db
-    .delete(customerAccountingEntries)
+    .delete(accountingTransactions)
     .where(
       and(
-        eq(customerAccountingEntries.id, entryId),
-        eq(customerAccountingEntries.customerId, customerId),
+        eq(accountingTransactions.id, entryId),
+        eq(accountingTransactions.customerId, customerId),
       ),
     )
     .run();
@@ -98,29 +98,30 @@ export async function listCustomerAccountingEntryTotals(
 ): Promise<CustomerAccountingEntryTotals[]> {
   const rows = await db
     .select({
-      customerId: customerAccountingEntries.customerId,
-      revenue: sql<number>`coalesce(sum(case when ${customerAccountingEntries.entryType} = 'revenue' then ${customerAccountingEntries.amount} else 0 end), 0)`,
-      expense: sql<number>`coalesce(sum(case when ${customerAccountingEntries.entryType} = 'expense' then ${customerAccountingEntries.amount} else 0 end), 0)`,
+      customerId: accountingTransactions.customerId,
+      revenue: sql<number>`coalesce(sum(case when ${accountingTransactions.transactionType} = 'revenue' then ${accountingTransactions.amountPaise} else 0 end), 0)`,
+      expense: sql<number>`coalesce(sum(case when ${accountingTransactions.transactionType} = 'expense' then ${accountingTransactions.amountPaise} else 0 end), 0)`,
       entryCount: sql<number>`count(*)`,
     })
-    .from(customerAccountingEntries)
+    .from(accountingTransactions)
     .innerJoin(
       customers,
-      eq(customerAccountingEntries.customerId, customers.id),
+      eq(accountingTransactions.customerId, customers.id),
     )
     .where(
       and(
         ne(customers.status, "archived"),
+        eq(accountingTransactions.scope, "client"),
         ...customerScopeConditions(access),
       ),
     )
-    .groupBy(customerAccountingEntries.customerId)
+    .groupBy(accountingTransactions.customerId)
     .all();
 
   return rows.map((row) => ({
-    customerId: row.customerId,
-    revenue: Number(row.revenue ?? 0),
-    expense: Number(row.expense ?? 0),
+    customerId: row.customerId!,
+    revenue: Number(row.revenue ?? 0) / 100,
+    expense: Number(row.expense ?? 0) / 100,
     entryCount: Number(row.entryCount ?? 0),
   }));
 }
