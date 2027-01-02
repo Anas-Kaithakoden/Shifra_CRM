@@ -112,8 +112,8 @@ export function AccountingPage() {
         <StatCard label="Other expense" value={money(summary.otherExpense)} icon={<ArrowUpRight className="h-4 w-4" />} />
         <div aria-hidden="true" />
         <StatCard label="Total received revenue" value={money(summary.totalRevenue)} icon={<ArrowDownLeft className="h-4 w-4" />} hint="Client + other revenue" />
-        <StatCard label={summary.profit >= 0 ? "Total profit" : "Total loss"} value={money(Math.abs(summary.profit))} icon={<Wallet className="h-4 w-4" />} hint="Total revenue minus total expense" className={summary.profit < 0 ? "border-rose-300" : "border-emerald-300"} />
         <StatCard label="Total expense" value={money(summary.totalExpense)} icon={<ArrowUpRight className="h-4 w-4" />} hint="Client + other expense" />
+        <StatCard label={summary.profit >= 0 ? "Total profit" : "Total loss"} value={money(Math.abs(summary.profit))} icon={<Wallet className="h-4 w-4" />} hint="Total revenue minus total expense" className={summary.profit < 0 ? "border-rose-300" : "border-emerald-300"} />
         <StatCard label="Withdrawals" value={money(summary.withdrawals)} icon={<ArrowUpRight className="h-4 w-4" />} />
       </div>
 
