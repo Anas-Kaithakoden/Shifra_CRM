@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
-import { otherExpenses } from "../db/schema";
+import { otherExpenses, users } from "../db/schema";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/types/permissions";
 import type { AppEnv } from "../config";
@@ -67,18 +67,34 @@ const manageExpenses = requirePermission(PERMISSIONS.MANAGE_EXPENSES);
 
 customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
   const db = createDb(c.env.DB);
-  const [summary, expenses] = await Promise.all([
+  const [summary, expenses, employeeRows] = await Promise.all([
     getCustomerAccountingForActor(db, c.get("user")),
     db.select({
       id: otherExpenses.id,
       description: otherExpenses.description,
       spentOn: otherExpenses.spentOn,
       amountPaise: otherExpenses.amountPaise,
-    }).from(otherExpenses).orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
+      employeeId: otherExpenses.employeeId,
+      employeeName: users.fullName,
+    }).from(otherExpenses)
+      .leftJoin(users, eq(otherExpenses.employeeId, users.id))
+      .orderBy(desc(otherExpenses.spentOn), desc(otherExpenses.createdAt)),
+    db.select({ id: users.id, fullName: users.fullName })
+      .from(users)
+      .where(eq(users.isActive, true))
+      .orderBy(users.fullName),
   ]);
+  const employees = [
+    ...employeeRows.map((employee) => ({ id: employee.id, name: employee.fullName })),
+    { id: "ACC", name: "ACC" },
+  ];
   return ok(c, {
     clientProfit: summary.totals.profit,
-    expenses,
+    expenses: expenses.map((expense) => ({
+      ...expense,
+      employeeName: expense.employeeId === "ACC" ? "ACC" : expense.employeeName,
+    })),
+    employees,
   });
 });
 
@@ -87,9 +103,20 @@ customersRoutes.post(expensesPath, requireAuth, requireCsrf, manageExpenses, asy
     description: z.string().trim().min(1).max(160),
     spentOn: z.iso.date(),
     amountPaise: z.int().positive().max(99999999999),
+    employeeId: z.string().trim().min(1).max(120),
   }));
+  const db = createDb(c.env.DB);
+  if (input.employeeId !== "ACC") {
+    const employee = await db.query.users.findFirst({
+      columns: { id: true },
+      where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
+    });
+    if (!employee) {
+      return c.json({ error: { message: "Invalid employee." } }, 400);
+    }
+  }
   const id = crypto.randomUUID();
-  await createDb(c.env.DB).insert(otherExpenses).values({
+  await db.insert(otherExpenses).values({
     ...input, id, createdBy: c.get("user").id, createdAt: new Date().toISOString(),
   });
   return ok(c, { id }, 201);

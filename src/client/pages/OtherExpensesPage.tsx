@@ -1,7 +1,7 @@
 ﻿import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TrendingUp, Wallet, IndianRupee } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, Card, CardBody, CardHeader, Input, PageHeader, StatCard, ErrorState } from "../components/ui";
+import { Button, Card, CardBody, CardHeader, Input, PageHeader, Select, StatCard, ErrorState } from "../components/ui";
 import { apiRequest } from "../lib/api";
 import { formatCurrencyInr as money } from "../lib/format";
 
@@ -10,6 +10,13 @@ type Expense = {
   description: string;
   spentOn: string;
   amountPaise: number;
+  employeeId: string;
+  employeeName: string | null;
+};
+
+type Employee = {
+  id: string;
+  name: string;
 };
 
 const path = "/customers/accounting/expenses";
@@ -24,10 +31,11 @@ export function OtherExpensesPage() {
       apiRequest<{
         clientProfit: number;
         expenses: Expense[];
+        employees: Employee[];
       }>(path),
   });
   const save = useMutation({
-    mutationFn: (input: Omit<Expense, "id"> | string) =>
+    mutationFn: (input: Omit<Expense, "id" | "employeeName"> | string) =>
       typeof input === "string"
         ? apiRequest(path + "/" + input, { method: "DELETE" })
         : apiRequest(path, { method: "POST", body: input }),
@@ -37,6 +45,14 @@ export function OtherExpensesPage() {
   const data = query.data;
   const total = data?.expenses.reduce((sum, item) => sum + item.amountPaise, 0) ?? 0;
   const net = Math.round((data?.clientProfit ?? 0) * 100) - total;
+  const employeeSpending = (data?.expenses ?? []).reduce(
+    (totals, expense) => {
+      const name = expense.employeeName ?? expense.employeeId;
+      totals.set(name, (totals.get(name) ?? 0) + expense.amountPaise);
+      return totals;
+    },
+    new Map<string, number>(),
+  );
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 
   return (
@@ -54,9 +70,28 @@ export function OtherExpensesPage() {
               hint="Client profit minus other expenses" className={net < 0 ? "border-rose-300" : "border-emerald-300"} />
           </div>
           <Card>
+            <CardHeader title="Employee spending" description="Total other expenses by employee" />
+            <CardBody>
+              {employeeSpending.size === 0 ? (
+                <p className="text-sm text-slate-500">No employee spending recorded yet.</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {Array.from(employeeSpending.entries())
+                    .sort(([left], [right]) => left.localeCompare(right))
+                    .map(([employee, amount]) => (
+                      <div key={employee} className="rounded-lg border border-slate-200 p-3">
+                        <p className="text-sm font-medium text-slate-700">{employee}</p>
+                        <p className="mt-1 font-semibold text-slate-900">{money(amount / 100)}</p>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+          <Card>
             <CardHeader title="Add an expense" />
             <CardBody>
-              <form className="grid items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_auto]" onSubmit={(event) => {
+              <form className="grid items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]" onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const fields = new FormData(form);
@@ -64,11 +99,18 @@ export function OtherExpensesPage() {
                   description: String(fields.get("description")).trim(),
                   spentOn: String(fields.get("spentOn")),
                   amountPaise: Math.round(Number(fields.get("amount")) * 100),
+                  employeeId: String(fields.get("employeeId")),
                 }, { onSuccess: () => form.reset() });
               }}>
                 <Input label="Description" name="description" placeholder="SIM recharge, ad campaign…" required pattern=".*\S.*" maxLength={160} disabled={save.isPending} />
                 <Input label="Amount (INR)" name="amount" type="number" min="0.01" step="0.01" max="999999999.99" required disabled={save.isPending} />
                 <Input label="Date" name="spentOn" type="date" defaultValue={today} required disabled={save.isPending} />
+                <Select label="Employee" name="employeeId" required disabled={save.isPending}>
+                  <option value="">Select employee</option>
+                  {(data.employees ?? []).map((employee) => (
+                    <option key={employee.id} value={employee.id}>{employee.name}</option>
+                  ))}
+                </Select>
                 <Button type="submit" disabled={save.isPending}>Add expense</Button>
               </form>
             </CardBody>
@@ -84,6 +126,7 @@ export function OtherExpensesPage() {
                     <time className="block text-xs text-slate-500" dateTime={expense.spentOn}>
                       {new Date(expense.spentOn + "T00:00:00").toLocaleDateString("en-IN", { dateStyle: "medium" })}
                     </time>
+                    <span className="block text-xs text-slate-500">Employee: {expense.employeeName ?? expense.employeeId}</span>
                   </div>
                   <span className="font-semibold tabular-nums">{money(expense.amountPaise / 100)}</span>
                   <button className="text-rose-700 hover:underline" disabled={save.isPending} onClick={() => {

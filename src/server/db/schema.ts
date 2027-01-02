@@ -867,6 +867,7 @@ export const otherExpenses = sqliteTable("other_expenses", {
   description: text("description").notNull(),
   spentOn: text("spent_on").notNull(),
   amountPaise: integer("amount_paise").notNull(),
+  employeeId: text("employee_id").notNull().default("ACC"),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: text("created_at").notNull(),
 }, (table) => [check("positive_expense", sql`${table.amountPaise} > 0`)]);
