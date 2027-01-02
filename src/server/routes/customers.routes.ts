@@ -122,6 +122,27 @@ customersRoutes.post(expensesPath, requireAuth, requireCsrf, manageExpenses, asy
   return ok(c, { id }, 201);
 });
 
+customersRoutes.patch(expensesPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  const input = await parseJson(c, z.object({
+    employeeId: z.string().trim().min(1).max(120),
+  }));
+  const db = createDb(c.env.DB);
+  if (input.employeeId !== "ACC") {
+    const employee = await db.query.users.findFirst({
+      columns: { id: true },
+      where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
+    });
+    if (!employee) {
+      return c.json({ error: { message: "Invalid employee." } }, 400);
+    }
+  }
+  await db.update(otherExpenses)
+    .set({ employeeId: input.employeeId })
+    .where(eq(otherExpenses.id, id));
+  return ok(c, { id });
+});
+
 customersRoutes.delete(expensesPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
   const { id } = parseParams(c, idParamSchema);
   await createDb(c.env.DB).delete(otherExpenses).where(eq(otherExpenses.id, id));

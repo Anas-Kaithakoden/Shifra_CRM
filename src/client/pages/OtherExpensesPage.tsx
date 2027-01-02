@@ -35,10 +35,15 @@ export function OtherExpensesPage() {
       }>(path),
   });
   const save = useMutation({
-    mutationFn: (input: Omit<Expense, "id" | "employeeName"> | string) =>
+    mutationFn: (input:
+      | Omit<Expense, "id" | "employeeName">
+      | { id: string; employeeId: string }
+      | string) =>
       typeof input === "string"
         ? apiRequest(path + "/" + input, { method: "DELETE" })
-        : apiRequest(path, { method: "POST", body: input }),
+        : "id" in input
+          ? apiRequest(path + "/" + input.id, { method: "PATCH", body: { employeeId: input.employeeId } })
+          : apiRequest(path, { method: "POST", body: input }),
     onSuccess: () => cache.invalidateQueries({ queryKey }),
   });
 
@@ -129,6 +134,17 @@ export function OtherExpensesPage() {
                     <span className="block text-xs text-slate-500">Employee: {expense.employeeName ?? expense.employeeId}</span>
                   </div>
                   <span className="font-semibold tabular-nums">{money(expense.amountPaise / 100)}</span>
+                  <Select
+                    aria-label={`Change employee for ${expense.description}`}
+                    value={expense.employeeId}
+                    disabled={save.isPending}
+                    containerClassName="w-36"
+                    onChange={(event) => save.mutate({ id: expense.id, employeeId: event.target.value })}
+                  >
+                    {(data.employees ?? []).map((employee) => (
+                      <option key={employee.id} value={employee.id}>{employee.name}</option>
+                    ))}
+                  </Select>
                   <button className="text-rose-700 hover:underline" disabled={save.isPending} onClick={() => {
                     if (window.confirm(`Delete ${expense.description} (${money(expense.amountPaise / 100)})?`)) save.mutate(expense.id);
                   }}>Delete</button>
