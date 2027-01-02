@@ -125,7 +125,7 @@ export function OtherExpensesPage() {
             <CardHeader title="Expense history" description="Most recent expenses first" />
             <ul className="divide-y divide-slate-100">
               {data.expenses.map((expense) => (
-                <li key={expense.id} className="flex items-center gap-4 p-4 text-sm">
+                <li key={expense.id} className="flex flex-col gap-3 p-4 text-sm sm:flex-row sm:items-center sm:gap-4">
                   <div className="min-w-0 flex-1 break-words font-medium">
                     {expense.description}
                     <time className="block text-xs text-slate-500" dateTime={expense.spentOn}>
@@ -133,19 +133,19 @@ export function OtherExpensesPage() {
                     </time>
                     <span className="block text-xs text-slate-500">Employee: {expense.employeeName ?? expense.employeeId}</span>
                   </div>
-                  <span className="font-semibold tabular-nums">{money(expense.amountPaise / 100)}</span>
+                  <span className="font-semibold tabular-nums sm:text-right">{money(expense.amountPaise / 100)}</span>
                   <Select
                     aria-label={`Change employee for ${expense.description}`}
                     value={expense.employeeId}
                     disabled={save.isPending}
-                    containerClassName="w-36"
+                    containerClassName="w-full sm:w-44"
                     onChange={(event) => save.mutate({ id: expense.id, employeeId: event.target.value })}
                   >
                     {(data.employees ?? []).map((employee) => (
                       <option key={employee.id} value={employee.id}>{employee.name}</option>
                     ))}
                   </Select>
-                  <button className="text-rose-700 hover:underline" disabled={save.isPending} onClick={() => {
+                  <button className="self-end text-rose-700 hover:underline sm:self-auto" disabled={save.isPending} onClick={() => {
                     if (window.confirm(`Delete ${expense.description} (${money(expense.amountPaise / 100)})?`)) save.mutate(expense.id);
                   }}>Delete</button>
                 </li>
