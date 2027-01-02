@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
-import { otherExpenses, users } from "../db/schema";
+import { employeeFunding, otherExpenses, users } from "../db/schema";
 import { z } from "zod";
 import { PERMISSIONS } from "../../shared/types/permissions";
 import type { AppEnv } from "../config";
@@ -63,7 +63,60 @@ const accountingEntryParamsSchema = z.object({
 export const customersRoutes = new Hono<AppEnv>();
 
 const expensesPath = "/accounting/expenses";
+const fundingPath = "/accounting/funding";
 const manageExpenses = requirePermission(PERMISSIONS.MANAGE_EXPENSES);
+
+customersRoutes.get(fundingPath, requireAuth, manageExpenses, async (c) => {
+  const db = createDb(c.env.DB);
+  const [items, employees] = await Promise.all([
+    db.select({
+      id: employeeFunding.id,
+      employeeId: employeeFunding.employeeId,
+      employeeName: users.fullName,
+      amount: employeeFunding.amount,
+      fundedOn: employeeFunding.fundedOn,
+      note: employeeFunding.note,
+    }).from(employeeFunding)
+      .innerJoin(users, eq(employeeFunding.employeeId, users.id))
+      .orderBy(desc(employeeFunding.fundedOn), desc(employeeFunding.createdAt)),
+    db.select({ id: users.id, name: users.fullName })
+      .from(users)
+      .where(eq(users.isActive, true))
+      .orderBy(users.fullName),
+  ]);
+  return ok(c, { items, employees });
+});
+
+customersRoutes.post(fundingPath, requireAuth, requireCsrf, manageExpenses, async (c) => {
+  const input = await parseJson(c, z.object({
+    employeeId: z.uuid("Invalid employee identifier."),
+    amount: z.number().positive().max(999999999.99),
+    fundedOn: z.iso.date(),
+    note: z.string().trim().max(500).optional(),
+  }));
+  const db = createDb(c.env.DB);
+  const employee = await db.query.users.findFirst({
+    columns: { id: true },
+    where: (table, { and, eq }) => and(eq(table.id, input.employeeId), eq(table.isActive, true)),
+  });
+  if (!employee) {
+    return c.json({ error: { message: "Invalid employee." } }, 400);
+  }
+  const id = crypto.randomUUID();
+  await db.insert(employeeFunding).values({
+    ...input,
+    id,
+    createdBy: c.get("user").id,
+    createdAt: new Date().toISOString(),
+  });
+  return ok(c, { id }, 201);
+});
+
+customersRoutes.delete(fundingPath + "/:id", requireAuth, requireCsrf, manageExpenses, async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  await createDb(c.env.DB).delete(employeeFunding).where(eq(employeeFunding.id, id));
+  return ok(c, { id });
+});
 
 customersRoutes.get(expensesPath, requireAuth, manageExpenses, async (c) => {
   const db = createDb(c.env.DB);

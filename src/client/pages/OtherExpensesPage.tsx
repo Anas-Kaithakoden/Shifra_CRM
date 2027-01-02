@@ -19,7 +19,17 @@ type Employee = {
   name: string;
 };
 
+type Funding = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  amount: number;
+  fundedOn: string;
+  note: string | null;
+};
+
 const path = "/customers/accounting/expenses";
+const fundingPath = "/customers/accounting/funding";
 const queryKey = ["customers", "accounting", "expenses"];
 
 export function OtherExpensesPage() {
@@ -45,6 +55,17 @@ export function OtherExpensesPage() {
           ? apiRequest(path + "/" + input.id, { method: "PATCH", body: { employeeId: input.employeeId } })
           : apiRequest(path, { method: "POST", body: input }),
     onSuccess: () => cache.invalidateQueries({ queryKey }),
+  });
+  const fundingQuery = useQuery({
+    queryKey: [fundingPath],
+    queryFn: () => apiRequest<{ items: Funding[]; employees: Employee[] }>(fundingPath),
+  });
+  const saveFunding = useMutation({
+    mutationFn: (input: { id?: string; employeeId: string; amount: number; fundedOn: string; note?: string }) =>
+      input.id
+        ? apiRequest(fundingPath + "/" + input.id, { method: "DELETE" })
+        : apiRequest(fundingPath, { method: "POST", body: input }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: [fundingPath] }),
   });
 
   const data = query.data;
@@ -89,6 +110,51 @@ export function OtherExpensesPage() {
                         <p className="mt-1 font-semibold text-slate-900">{money(amount / 100)}</p>
                       </div>
                     ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Permanent employee funding" description="Cash contributed by employees; this is not client revenue or profit." />
+            <CardBody className="space-y-4">
+              <form className="grid items-end gap-3 lg:grid-cols-[1fr_1fr_1fr_2fr_auto]" onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const fields = new FormData(form);
+                saveFunding.mutate({
+                  employeeId: String(fields.get("fundingEmployeeId")),
+                  amount: Number(fields.get("fundingAmount")),
+                  fundedOn: String(fields.get("fundingDate")),
+                  note: String(fields.get("fundingNote")).trim() || undefined,
+                }, { onSuccess: () => form.reset() });
+              }}>
+                <Select label="Employee" name="fundingEmployeeId" required disabled={saveFunding.isPending}>
+                  <option value="">Select employee</option>
+                  {(fundingQuery.data?.employees ?? []).map((employee) => (
+                    <option key={employee.id} value={employee.id}>{employee.name}</option>
+                  ))}
+                </Select>
+                <Input label="Amount (INR)" name="fundingAmount" type="number" min="0.01" step="0.01" required disabled={saveFunding.isPending} />
+                <Input label="Date" name="fundingDate" type="date" defaultValue={today} required disabled={saveFunding.isPending} />
+                <Input label="Note" name="fundingNote" maxLength={500} disabled={saveFunding.isPending} />
+                <Button type="submit" disabled={saveFunding.isPending}>Add funding</Button>
+              </form>
+              {fundingQuery.isError ? (
+                <p className="text-sm text-rose-700">Could not load employee funding.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {(fundingQuery.data?.items ?? []).map((funding) => (
+                    <div key={funding.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{funding.employeeName}</p>
+                        <p className="text-xs text-slate-500">{funding.fundedOn}{funding.note ? ` · ${funding.note}` : ""}</p>
+                      </div>
+                      <span className="font-semibold">{money(funding.amount)}</span>
+                      <button className="text-rose-700 hover:underline" disabled={saveFunding.isPending} onClick={() => {
+                        if (window.confirm(`Delete ${funding.employeeName}'s funding of ${money(funding.amount)}?`)) saveFunding.mutate({ id: funding.id, employeeId: funding.employeeId, amount: funding.amount, fundedOn: funding.fundedOn });
+                      }}>Delete</button>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardBody>

@@ -6,6 +6,7 @@ import { PERMISSIONS } from "../../shared/types/permissions";
 import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
+  Banknote,
   IndianRupee,
   Plus,
   Search,
@@ -33,6 +34,7 @@ import {
   StatCard,
 } from "../components/ui";
 import { formatCrmDateTime, formatCurrencyInr } from "../lib/format";
+import { apiRequest } from "../lib/api";
 
 const STATUS_VARIANTS: Record<
   CustomerStatus,
@@ -84,13 +86,6 @@ function AccountingRow({
       <td className="px-4 py-3 text-right text-slate-600">
         {formatCurrencyInr(client.expense)}
       </td>
-      <td
-        className={`px-4 py-3 text-right font-semibold ${
-          client.profit < 0 ? "text-rose-600" : "text-emerald-700"
-        }`}
-      >
-        {formatCurrencyInr(client.profit)}
-      </td>
       <td className="px-4 py-3 text-right text-xs text-slate-400">
         {client.serviceCount}
       </td>
@@ -122,6 +117,7 @@ function AccountingRow({
 
 export function AccountingPage() {
   const { user } = useAuth();
+  const canManageAccounting = hasPermission(user, PERMISSIONS.MANAGE_EXPENSES);
   const [search, setSearch] = useState("");
   const [entryTarget, setEntryTarget] = useState<{
     customerId: string;
@@ -135,8 +131,31 @@ export function AccountingPage() {
     queryKey: ["customers", "accounting"],
     queryFn: () => customersService.accounting(),
   });
+  const expenseQuery = useQuery({
+    queryKey: ["customers", "accounting", "expenses"],
+    queryFn: () => apiRequest<{ expenses: Array<{ amountPaise: number }> }>(
+      "/customers/accounting/expenses",
+    ),
+    enabled: canManageAccounting,
+  });
+  const fundingQuery = useQuery({
+    queryKey: ["/customers/accounting/funding"],
+    queryFn: () => apiRequest<{ items: Array<{ amount: number }> }>(
+      "/customers/accounting/funding",
+    ),
+    enabled: canManageAccounting,
+  });
 
   const data = accountingQuery.data;
+  const otherExpenses = expenseQuery.data?.expenses.reduce(
+    (sum, expense) => sum + expense.amountPaise,
+    0,
+  ) ?? 0;
+  const employeeFunding = fundingQuery.data?.items.reduce(
+    (sum, funding) => sum + funding.amount,
+    0,
+  ) ?? 0;
+  const cashBalance = employeeFunding + (data?.totals.received ?? 0) - (otherExpenses / 100) - (data?.totals.expense ?? 0);
   const items = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term || !data) {
@@ -180,28 +199,46 @@ export function AccountingPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="Contract revenue"
+              label="Expected revenue"
               value={formatCurrencyInr(data.totals.contractedRevenue)}
               icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
-              hint="Amount charged to clients"
+              hint="Total agreed client revenue"
             />
             <StatCard
-              label="Total expense"
-              value={formatCurrencyInr(data.totals.expense)}
-              icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
-              hint="Direct delivery costs"
-            />
-            <StatCard
-              label="Received"
+              label="Received revenue"
               value={formatCurrencyInr(data.totals.received)}
               icon={<IndianRupee className="h-4 w-4" aria-hidden="true" />}
-              hint="Cash recorded in accounting entries"
+              hint="Actual client payments received"
             />
             <StatCard
-              label="Outstanding"
+              label="Outstanding receivable"
               value={formatCurrencyInr(data.totals.outstanding)}
               icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
-              hint="Contract revenue not yet received"
+              hint="Expected revenue minus received"
+            />
+            <StatCard
+              label="Cash balance"
+              value={formatCurrencyInr(cashBalance)}
+              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+              hint="Funding + received revenue - all expenses"
+            />
+            <StatCard
+              label="Client expenses"
+              value={formatCurrencyInr(data.totals.expense)}
+              icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+              hint="Costs assigned to clients"
+            />
+            <StatCard
+              label="Other expenses"
+              value={formatCurrencyInr(otherExpenses / 100)}
+              icon={<Wallet className="h-4 w-4" aria-hidden="true" />}
+              hint="Business expenses"
+            />
+            <StatCard
+              label="Employee funding"
+              value={formatCurrencyInr(employeeFunding)}
+              icon={<Banknote className="h-4 w-4" aria-hidden="true" />}
+              hint="Permanent funding, not revenue"
             />
             <StatCard
               label="Clients"
@@ -243,11 +280,10 @@ export function AccountingPage() {
                         <th className="px-4 py-2.5">Client</th>
                         <th className="px-4 py-2.5">Status</th>
                         <th className="px-4 py-2.5">Created</th>
-                        <th className="px-4 py-2.5 text-right">Contract Revenue</th>
+                        <th className="px-4 py-2.5 text-right">Expected Revenue</th>
                         <th className="px-4 py-2.5 text-right">Received</th>
                         <th className="px-4 py-2.5 text-right">Outstanding</th>
-                        <th className="px-4 py-2.5 text-right">Expense</th>
-                        <th className="px-4 py-2.5 text-right">Profit</th>
+                        <th className="px-4 py-2.5 text-right">Client Expense</th>
                         <th className="px-4 py-2.5 text-right">Services</th>
                         <th className="px-4 py-2.5 text-right">Entries</th>
                         <th className="px-4 py-2.5 text-right">Action</th>

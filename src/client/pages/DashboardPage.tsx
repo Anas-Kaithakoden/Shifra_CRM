@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   FileText,
   FolderKanban,
+  IndianRupee,
   Plus,
   ScrollText,
   Settings,
@@ -38,6 +39,8 @@ import { useAuth } from "../hooks/useAuth";
 import { dashboardService } from "../services/dashboard.service";
 import { tasksService } from "../services/tasks.service";
 import { hasPermission } from "../lib/permissions";
+import { apiRequest } from "../lib/api";
+import { customersService } from "../services/customers.service";
 import {
   firstName,
   formatCrmDate,
@@ -171,6 +174,23 @@ export function DashboardPage() {
     queryFn: () => dashboardService.taskStats(),
     enabled: canViewTasks,
   });
+  const canViewAccounting = hasPermission(user, PERMISSIONS.CUSTOMERS_READ);
+  const canManageAccounting = hasPermission(user, PERMISSIONS.MANAGE_EXPENSES);
+  const accountingQuery = useQuery({
+    queryKey: ["customers", "accounting"],
+    queryFn: () => customersService.accounting(),
+    enabled: canViewAccounting,
+  });
+  const expenseQuery = useQuery({
+    queryKey: ["customers", "accounting", "expenses"],
+    queryFn: () => apiRequest<{ expenses: Array<{ amountPaise: number }> }>("/customers/accounting/expenses"),
+    enabled: canManageAccounting,
+  });
+  const fundingQuery = useQuery({
+    queryKey: ["/customers/accounting/funding"],
+    queryFn: () => apiRequest<{ items: Array<{ amount: number }> }>("/customers/accounting/funding"),
+    enabled: canManageAccounting,
+  });
   const myTodayQuery = useQuery({
     queryKey: ["tasks", "dashboard", "my-today"],
     queryFn: () => tasksService.list({ scope: "my", page: 1, pageSize: 5, sortBy: "due_at", sortDir: "asc" }),
@@ -209,6 +229,11 @@ export function DashboardPage() {
   const canCreateLeads = hasPermission(user, PERMISSIONS.LEADS_CREATE);
   const canViewAudit = hasPermission(user, PERMISSIONS.AUDIT_READ);
   const canViewCustomers = hasPermission(user, PERMISSIONS.CUSTOMERS_READ);
+  const otherExpenseTotal = (expenseQuery.data?.expenses ?? []).reduce((sum, expense) => sum + expense.amountPaise, 0) / 100;
+  const employeeFundingTotal = (fundingQuery.data?.items ?? []).reduce((sum, funding) => sum + funding.amount, 0);
+  const cashBalance = accountingQuery.data
+    ? employeeFundingTotal + accountingQuery.data.totals.received - otherExpenseTotal - accountingQuery.data.totals.expense
+    : 0;
 
   const maxRoleCount = Math.max(
     1,
@@ -244,7 +269,7 @@ export function DashboardPage() {
                 {canCreateLeads ? "Manage leads" : "View leads"}
               </Button>
             </Link>
-            {canViewCustomers ? (
+            {canManageAccounting ? (
               <Link to="/customers">
                 <Button
                   variant="outline"
@@ -386,6 +411,21 @@ export function DashboardPage() {
               </CardBody>
             </Card>
             {canManageSettings ? <TelegramStatusCard compact /> : <Card><CardHeader title="Telegram reminders" description="Reminder delivery status." /><CardBody><p className="text-sm text-slate-500">Notification settings are managed by the owner.</p></CardBody></Card>}
+          </div>
+        </section>
+      ) : null}
+
+      {canViewCustomers ? (
+        <section aria-labelledby="accounting-snapshot-heading">
+          <div className="mb-3">
+            <h2 id="accounting-snapshot-heading" className="text-sm font-semibold text-slate-900">Accounting snapshot</h2>
+            <p className="text-xs text-slate-500">Cash flow based on expected revenue, received payments, expenses, and permanent employee funding.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Expected revenue" value={formatCurrencyInr(accountingQuery.data?.totals.contractedRevenue ?? 0)} icon={<TrendingUp className="h-4 w-4" />} hint="Agreed client revenue" />
+            <StatCard label="Received revenue" value={formatCurrencyInr(accountingQuery.data?.totals.received ?? 0)} icon={<IndianRupee className="h-4 w-4" />} hint="Actual client payments" />
+            <StatCard label="Outstanding" value={formatCurrencyInr(accountingQuery.data?.totals.outstanding ?? 0)} icon={<CalendarCheck2 className="h-4 w-4" />} hint="Expected minus received" />
+            <StatCard label="Cash balance" value={formatCurrencyInr(cashBalance)} icon={<Wallet className="h-4 w-4" />} hint="Funding + received - all expenses" />
           </div>
         </section>
       ) : null}

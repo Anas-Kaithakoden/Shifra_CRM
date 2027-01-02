@@ -871,3 +871,25 @@ export const otherExpenses = sqliteTable("other_expenses", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: text("created_at").notNull(),
 }, (table) => [check("positive_expense", sql`${table.amountPaise} > 0`)]);
+
+export const employeeFunding = sqliteTable(
+  "employee_funding",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    amount: real("amount").notNull(),
+    fundedOn: text("funded_on").notNull(),
+    note: text("note"),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("employee_funding_employee_id_idx").on(table.employeeId),
+    index("employee_funding_funded_on_idx").on(table.fundedOn),
+    check("employee_funding_amount_check", sql`${table.amount} > 0`),
+  ],
+);
