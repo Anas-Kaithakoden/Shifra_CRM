@@ -912,6 +912,7 @@ export const accountingTransactions = sqliteTable(
     amountPaise: integer("amount_paise").notNull(),
     occurredOn: text("occurred_on").notNull(),
     note: text("note"),
+    highlight: text("highlight"),
     employeeId: text("employee_id").notNull().default("ACC"),
     createdBy: text("created_by").references(() => users.id, {
       onDelete: "set null",

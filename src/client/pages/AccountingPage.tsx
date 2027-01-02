@@ -19,6 +19,7 @@ type Transaction = {
   amountPaise: number;
   occurredOn: string;
   note: string | null;
+  highlight: "yellow" | "green" | "blue" | "purple" | "pink" | "red" | null;
   employeeId: string;
   employeeName: string | null;
 };
@@ -38,6 +39,14 @@ type Summary = {
 
 const path = "/customers/accounting/transactions";
 const queryKey = ["accounting", "transactions"];
+const highlightClasses = {
+  yellow: "bg-amber-100",
+  green: "bg-emerald-100",
+  blue: "bg-sky-100",
+  purple: "bg-violet-100",
+  pink: "bg-pink-100",
+  red: "bg-rose-100",
+};
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -58,7 +67,7 @@ export function AccountingPage() {
     queryFn: () => apiRequest<{ items: Transaction[]; employees: Employee[]; customers: Customer[]; summary: Summary }>(path),
   });
   const save = useMutation({
-    mutationFn: (input: { id?: string; delete?: boolean; transactionType?: TransactionType; scope?: Scope; customerId?: string | null; amountPaise?: number; occurredOn?: string; note?: string | null; employeeId?: string }) =>
+    mutationFn: (input: { id?: string; delete?: boolean; transactionType?: TransactionType; scope?: Scope; customerId?: string | null; amountPaise?: number; occurredOn?: string; note?: string | null; highlight?: string | null; employeeId?: string }) =>
       input.id && input.delete
         ? apiRequest(path + "/" + input.id, { method: "DELETE" })
         : input.id
@@ -167,13 +176,14 @@ export function AccountingPage() {
                 <th className="px-4 py-2.5">Client / scope</th>
                 <th className="px-4 py-2.5">Description</th>
                 <th className="px-4 py-2.5">Employee</th>
+                <th className="px-4 py-2.5">Highlight</th>
                 <th className="px-4 py-2.5 text-right">Amount</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.items.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} className={item.highlight ? highlightClasses[item.highlight] : undefined}>
                   <td className="px-4 py-3 whitespace-nowrap">{formatCrmDate(item.occurredOn)}</td>
                   <td className="px-4 py-3">
                     <Select
@@ -205,6 +215,23 @@ export function AccountingPage() {
                       onChange={(event) => save.mutate({ id: item.id, employeeId: event.target.value })}
                     >
                       {data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+                    </Select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Select
+                      aria-label={`Highlight ${item.note || "transaction"}`}
+                      value={item.highlight ?? ""}
+                      containerClassName="w-28"
+                      disabled={save.isPending}
+                      onChange={(event) => save.mutate({ id: item.id, highlight: event.target.value || null })}
+                    >
+                      <option value="">No color</option>
+                      <option value="yellow">Yellow</option>
+                      <option value="green">Green</option>
+                      <option value="blue">Blue</option>
+                      <option value="purple">Purple</option>
+                      <option value="pink">Pink</option>
+                      <option value="red">Red</option>
                     </Select>
                   </td>
                   <td className="px-4 py-3 text-right font-semibold">{money(item.amountPaise)}</td>

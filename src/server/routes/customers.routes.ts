@@ -77,6 +77,7 @@ customersRoutes.get(transactionsPath, requireAuth, manageExpenses, async (c) => 
       amountPaise: accountingTransactions.amountPaise,
       occurredOn: accountingTransactions.occurredOn,
       note: accountingTransactions.note,
+      highlight: accountingTransactions.highlight,
       employeeId: accountingTransactions.employeeId,
       employeeName: users.fullName,
     }).from(accountingTransactions)
@@ -132,6 +133,7 @@ customersRoutes.post(transactionsPath, requireAuth, requireCsrf, manageExpenses,
     amountPaise: z.int().positive().max(99999999999),
     occurredOn: z.iso.date(),
     note: z.string().trim().max(500).optional(),
+    highlight: z.enum(["yellow", "green", "blue", "purple", "pink", "red"]).nullable().optional(),
     employeeId: z.string().trim().min(1).max(120),
   }));
   if (input.scope === "client" && !input.customerId) {
@@ -169,6 +171,7 @@ customersRoutes.patch(transactionsPath + "/:id", requireAuth, requireCsrf, manag
     amountPaise: z.int().positive().max(99999999999).optional(),
     occurredOn: z.iso.date().optional(),
     note: z.string().trim().max(500).nullable().optional(),
+    highlight: z.enum(["yellow", "green", "blue", "purple", "pink", "red"]).nullable().optional(),
     employeeId: z.string().trim().min(1).max(120).optional(),
   }));
   const db = createDb(c.env.DB);
